@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111418" media="(prefers-color-scheme: dark)">
+<title>llm-webui 全量开发记录</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --fg:#1c2128; --fg2:#57606a; --line:#d8dee4; --card:#ffffff;
+    --code-bg:#f0f2f5; --code-fg:#24292f;
+    --blue:#0969da; --green:#1a7f37; --red:#cf222e; --purple:#8250df; --orange:#bc4c00;
+    --rail:#c6cdd5; --chip:#eaeef2;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#111418; --fg:#e6edf3; --fg2:#9198a1; --line:#30363d; --card:#161b22;
+      --code-bg:#161b22; --code-fg:#e6edf3;
+      --blue:#4493f8; --green:#3fb950; --red:#f85149; --purple:#ab7df8; --orange:#d48226;
+      --rail:#30363d; --chip:#21262d;
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--fg);
+    font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+    font-size:17px; line-height:1.8;
+  }
+  .wrap{max-width:46rem; margin:0 auto; padding:20px 16px 96px}
+  header.doc{padding:8px 0 4px}
+  header.doc h1{font-size:1.55rem; line-height:1.35; margin:0 0 6px}
+  .meta{color:var(--fg2); font-size:.85rem; margin-bottom:14px}
+  .meta b{color:var(--fg); font-weight:600}
+  h2{font-size:1.22rem; margin:38px 0 12px; padding-bottom:6px; border-bottom:1px solid var(--line)}
+  h3{font-size:1.02rem; margin:0 0 6px; line-height:1.5}
+  p{margin:8px 0}
+  ul,ol{margin:8px 0; padding-left:1.35em}
+  li{margin:4px 0}
+  code{
+    font-family:ui-monospace,SFMono-Regular,Consolas,"Cascadia Mono",monospace;
+    font-size:.82em; background:var(--code-bg); color:var(--code-fg);
+    padding:2px 5px; border-radius:5px; overflow-wrap:break-word;
+  }
+  pre{
+    background:var(--code-bg); color:var(--code-fg); border:1px solid var(--line);
+    border-radius:10px; padding:12px 14px; overflow-x:auto; font-size:.8rem; line-height:1.6;
+  }
+  pre code{background:none; padding:0; font-size:1em}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin:12px 0}
+  nav.toc{display:flex; gap:8px; overflow-x:auto; padding:4px 0 10px; -webkit-overflow-scrolling:touch}
+  nav.toc a{
+    flex:0 0 auto; font-size:.82rem; color:var(--fg); text-decoration:none;
+    background:var(--chip); border:1px solid var(--line); border-radius:999px; padding:5px 12px;
+  }
+  .tag{
+    display:inline-block; font-size:.72rem; font-weight:600; border-radius:999px;
+    padding:1px 9px; margin-right:6px; vertical-align:2px; color:#fff;
+  }
+  .t-feat{background:var(--green)} .t-fix{background:var(--blue)} .t-incident{background:var(--red)}
+  .t-infra{background:var(--purple)} .t-ui{background:var(--orange)}
+  .timeline{border-left:2px solid var(--rail); margin:6px 0 0 7px; padding-left:20px}
+  .day{
+    font-size:.85rem; font-weight:700; color:var(--fg2); margin:26px 0 10px; position:relative;
+  }
+  .day::before{
+    content:""; position:absolute; left:-26px; top:.45em; width:10px; height:10px;
+    border-radius:50%; background:var(--fg2);
+  }
+  .ev{position:relative; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:13px 15px; margin:12px 0}
+  .ev::before{
+    content:""; position:absolute; left:-25px; top:18px; width:8px; height:8px;
+    border-radius:50%; background:var(--blue); outline:3px solid var(--bg);
+  }
+  .ev .when{color:var(--fg2); font-size:.78rem; margin-bottom:4px}
+  .kv{margin:6px 0}
+  .kv b.lbl{font-size:.8rem; margin-right:6px}
+  .lbl-sym{color:var(--red)} .lbl-why{color:var(--orange)} .lbl-fix{color:var(--blue)} .lbl-ver{color:var(--green)}
+  .tblwrap{overflow-x:auto; margin:10px 0}
+  table{border-collapse:collapse; font-size:.85rem; min-width:34rem; width:100%}
+  th,td{border:1px solid var(--line); padding:7px 10px; text-align:left; vertical-align:top}
+  th{background:var(--chip)}
+  .note{border-left:3px solid var(--orange); background:var(--card); padding:8px 12px; border-radius:0 8px 8px 0; font-size:.9rem; margin:10px 0}
+  footer{color:var(--fg2); font-size:.8rem; margin-top:44px; border-top:1px solid var(--line); padding-top:14px}
+  #top{
+    position:fixed; right:14px; bottom:18px; width:42px; height:42px; border-radius:50%;
+    background:var(--chip); border:1px solid var(--line); color:var(--fg);
+    display:flex; align-items:center; justify-content:center; text-decoration:none; font-size:1.1rem;
+  }
+  @media print{ #top{display:none} .ev{break-inside:avoid} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="doc">
+  <h1>llm-webui 全量开发记录</h1>
+  <div class="meta">
+    项目：<b>手机可访问的 Strata 桌面大模型 Web UI</b><br>
+    时间范围：<b>2026-12-12 ～ 2026-12-18</b>（前史并入自 2026年度回顾存档） ｜ 状态：<b>全部功能已验证，服务器由看门狗常驻</b><br>
+    工作目录：<code>C:\Users\alumn\Documents\Strata\Workspace\llm-webui</code>
+  </div>
+</header>
+
+<nav class="toc" aria-label="目录">
+  <a href="#summary">概要</a>
+  <a href="#timeline">时间线</a>
+  <a href="#pitfalls">踩坑教训</a>
+  <a href="#facts">环境速查</a>
+  <a href="#files">文件清单</a>
+  <a href="#verify">验证命令</a>
+  <a href="#future">现状与展望</a>
+</nav>
+
+<h2 id="summary">一、项目概要与统计</h2>
+<div class="card">
+  <p><b>缘起</b>：「我想做一个类似 unsloth 的 web 界面，这样我用手机也可以访问 Strata desktop。」——本项目一切工作的起点。</p>
+  <p><b>目标</b>：让手机浏览器访问桌面上的 Strata 本地大模型，与桌面端共享同一份聊天状态库
+  （<code>~/.strata/data/chats/*.json</code>），经 SSE 实时同步，两端看到同一份历史。</p>
+  <p><b>技术栈</b>：零依赖 Node.js 代理（<code>server.mjs</code>，约 1500 行）+ 纯前端单页
+  （<code>public/</code>）+ 本地 faster-whisper 语音识别（Python）+ 服务端 agent 工具循环
+  + ComfyUI 本地生图（Z-Image-Turbo）。</p>
+</div>
+<div class="tblwrap"><table>
+  <tr><th>指标</th><th>数值</th></tr>
+  <tr><td>新功能模块</td><td>对话/流式输出、图片上传、本地语音识别、工具调用（web_search / web_fetch）、HTTPS、双二维码、看门狗、API 多搜索源、图文回复（web_image / gen_image / imgproxy）、工具调用折叠条</td></tr>
+  <tr><td>重大修复</td><td>10 项（语音连不上、搜索中断、弱结果、上下文 400 溢出、服务器无守护、过度搜索、搜索质量、语言漂移、长 token 溢出、手机端排版错乱）</td></tr>
+  <tr><td>验证脚本</td><td>10 个（test-fit / test-fit2 / test-replay / test-search2 / test-wiki2-5 / test-keyed / calibrate / imgtest / est-size / e2e）</td></tr>
+  <tr><td>会话迁移</td><td>旧会话 s_9eb6i6szcwjz（7.4MB、60 条消息）→ 存档 zip + 新会话 s_llmwebuiarch</td></tr>
+</table></div>
+
+<h2 id="timeline">二、开发时间线</h2>
+
+<div class="timeline">
+<div class="day">2026-12-12 → 14 · 前史（并入自 2026年度回顾存档）</div>
+
+<article class="ev">
+  <h3><span class="tag t-infra">前史</span>立项与早期迭代</h3>
+  <div class="when">2026-12-12 → 12-13</div>
+  <div class="kv"><b class="lbl lbl-fix">做法</b>零依赖 Node 代理从零搭建，接入 Strata 引擎（18500）；
+  引擎升级 0.1.73；新增 HTTPS 与扫码接入（📱 按钮），手机随时可连。</div>
+</article>
+
+<article class="ev">
+  <h3><span class="tag t-ui">UI</span>界面全面重做与移除 Ollama</h3>
+  <div class="when">2026-12-14</div>
+  <div class="kv"><b class="lbl lbl-fix">做法</b>复用 Strata 引擎 UI kit（tokens.css / components.css / 字体）全面重做界面；
+  与桌面共享聊天记录，重命名/删除实时同步；移除 Ollama 集成，仅保留 Strata 后端。</div>
+</article>
+
+<div class="day">2026-12-15 · 第一阶段：从零搭建</div>
+
+<article class="ev">
+  <h3><span class="tag t-feat">功能</span>#1 项目立项：手机 Web UI 骨架</h3>
+  <div class="when">2026-12-15</div>
+  <div class="kv"><b class="lbl lbl-fix">做法</b>零依赖 Node 代理 <code>server.mjs</code> 监听
+  <code>0.0.0.0:18000</code>；前端 <code>public/</code>（app.js / app.css / index.html）；
+  聊天库直接读写桌面端同一批 <code>*.json</code> 文件，SSE 流式输出并跨端同步。</div>
+  <div class="kv"><b class="lbl lbl-why">要点</b>本机 node 不在 PATH，只有 <code>F:\Strata\node\node.exe</code>；
+  引擎密钥在 <code>~/.strata/data/native-instances/*.json</code>。</div>
+</article>
+
+<article class="ev">
+  <h3><span class="tag t-feat">功能</span>#2 图片上传（多模态）</h3>
+  <div class="when">2026-12-15</div>
+  <div class="kv"><b class="lbl lbl-fix">做法</b>手机选图以 dataUrl 随消息发送，引擎按视觉 token 计费。</div>
+  <div class="kv"><b class="lbl lbl-ver">实测</b>888KB 的 JPEG 仅计约 <b>305 vision token</b>——
+  此结论后来排除了「图片导致上下文溢出」的假设（见 #11）。</div>
+</article>
+
+<article class="ev">
+  <h3><span class="tag t-feat">功能</span>#3 工具调用：复刻桌面 agent 循环</h3>
+  <div class="when">2026-12-15</div>
+  <div class="kv"><b class="lbl lbl-fix">做法</b>服务端在 <code>streamStrata()</code> 内实现 agent 循环，
+  提供 <code>web_search</code> / <code>web_fetch</code>；工具事件以 <code>data: {"tool":{...}}</code>
+  推送给浏览器实时展示；结果写回聊天库 assistant 消息的 <code>.tools[]</code>，与桌面端格式一致。</div>
+</article>
+
+<article class="ev">
+  <h3><span class="tag t-feat">功能</span>#4 HTTPS 与双二维码</h3>
+  <div class="when">2026-12-15</div>
+  <div class="kv"><b class="lbl lbl-fix">做法</b>openssl 自签证书，HTTPS 监听 <code>18443</code>——
+  手机浏览器只在 HTTPS 下授予麦克风权限；首页同时展示 HTTP / HTTPS 两个二维码，扫码即连。</div>
+</article>
+
+<article class="ev">
+  <h3><span class="tag t-ui">UI</span>#5 输入框美化与发送反馈</h3>
+  <div class="when">2026-12-15</div>
+  <div class="kv"><b class="lbl lbl-fix">做法</b>composer 对齐 Strata 桌面版：复用桌面 token
+  （<code>--st-send-bg:#263142</code>、<code>--st-r-xl:24px</code>）与类名
+  （<code>.composer-add / .composer-mic / .composer-send</code>）；发送/停止按钮 <code>:active</code>
+  缩放按压反馈；空输入禁发。</div>
+</article>
+
+<div class="day">2026-12-15 · 第二阶段：排障与加固</div>
+
+<article class="ev">
+  <h3><span class="tag t-incident">事故</span>#6 「怎么打不开网站」</h3>
+  <div class="when">2026-12-15 傍晚</div>
+  <div class="kv"><b class="lbl lbl-sym">现象</b>手机突然打不开页面。</div>
+  <div class="kv"><b class="lbl lbl-why">根因</b>server.mjs 进程已死，当时没有任何守护机制。</div>
+  <div class="kv"><b class="lbl lbl-fix">处置</b>手动 <code>F:\Strata\node\node.exe server.mjs</code> 重启恢复。
+  教训记录在案：需要自动拉起 → 后来落地为看门狗（#13）。</div>
+</article>
+
+<article class="ev">
+  <h3><span class="tag t-fix">修复</span>#7 「语音识别连接不上」→ 本地 whisper</h3>
+  <div class="when">2026-12-15</div>
+  <div class="kv"><b class="lbl lbl-sym">现象</b>安卓手机语音输入始终失败。</div>
+  <div class="kv"><b class="lbl lbl-why">根因</b>Web Speech API 依赖谷歌云端 STT，手机网络到不了。</div>
+  <div class="kv"><b class="lbl lbl-fix">修复</b>检测到 <code>network</code> 错误时回退：MediaRecorder 录音 →
+  <code>POST /api/stt</code> → spawn <code>python stt.py</code>（faster-whisper small、int8、CPU，
+  模型首跑自动下载到 <code>models/</code>）→ 返回 <code>{text, language}</code>。已端到端验证。</div>
+</article>
+
+<article class="ev">
+  <h3><span class="tag t-fix">修复</span>#8 stt.py 中文乱码 + spawn 管道坑</h3>
+  <div class="when">2026-12-15</div>
+  <div class="kv"><b class="lbl lbl-sym">现象</b>本地识别结果在 Windows 控制台/管道中变成 GBK 乱码。</div>
+  <div class="kv"><b class="lbl lbl-why">根因</b>Windows Python stdout 默认 cp936。</div>
+  <div class="kv"><b class="lbl lbl-fix">修复</b><code>stt.py</code> 加
+  <code>sys.stdout.reconfigure(encoding="utf-8")</code>。另发现沙箱环境下 spawn python 用管道会
+  EPERM，改为文件描述符（fd）stdio 传参。</div>
+</article>
+
+<article class="ev">
+  <h3><span class="tag t-fix">修复</span>#9 「搜索和回答老中断」→ 轮上限与强制收尾</h3>
+  <div class="when">2026-12-15 晚</div>
+  <div class="kv"><b class="lbl lbl-sym">现象</b>问「人皮客栈三部曲对捷克斯洛伐克的旅游业有没有影响?」，
+  搜索和回答反复中断，不出成文答案。</div>
+  <div class="kv"><b class="lbl lbl-why">根因</b>工具轮上限只有 6，模型还没写最终答案就被截断；
+  且收尾逻辑 <code>forceFinal</code> 是死代码——写了但从未被触发。</div>
+  <div class="kv"><b class="lbl lbl-fix">修复</b><code>MAX_ROUNDS</code> 6→10；在
+  <code>round === MAX_ROUNDS</code> 真正接线 <code>forceFinal</code>；最终轮
+  <code>tool_choice:'none'</code> 强制成文（引擎若不支持则 <code>delete out.tools</code> 兜底）。</div>
+  <div class="kv"><b class="lbl lbl-ver">验证</b>同一问题产出 1300+ 字中文长答案。</div>
+</article>
+
+<article class="ev">
+  <h3><span class="tag t-fix">修复</span>#10 弱结果判定：一个 token 命中不再跳过兜底</h3>
+  <div class="when">2026-12-15 晚</div>
+  <div class="kv"><b class="lbl lbl-why">根因</b>DuckDuckGo 对中文影视类查询返回无关结果，
+  旧 <code>weakResults()</code> 只要查询中<b>任意一个</b> token 命中就认为结果可用、跳过兜底。</div>
+  <div class="kv"><b class="lbl lbl-fix">修复</b>改为需<b>半数</b>查询 token 命中才算有效，否则回退 Bing 再搜。</div>
+</article>
+
+<article class="ev">
+  <h3><span class="tag t-fix">修复</span>#11 「这个报错是咋回事」→ 上下文 400 溢出守卫</h3>
+  <div class="when">2026-12-15 21:21 本地（用户报障）</div>
+  <div class="kv"><b class="lbl lbl-sym">现象</b>引擎报错：<code>prompt (204688 tokens) leaves no room to
+  answer in the context (131072); requests are never truncated</code>。</div>
+  <div class="kv"><b class="lbl lbl-why">排查</b>① 长共享历史累积了 869 条工具结果，总长 20 万+ token；
+  ② 排除图片元凶（vision token 仅 ~305）；③ 校准估算器：estTokens 估 201809 vs 引擎真实 221061，
+  估算偏低约 10%；④ 确认引擎<b>从不截断</b>，超 131072 直接 400。</div>
+  <div class="kv"><b class="lbl lbl-fix">修复</b>新增 <code>fitToContext()</code> 三级压缩：
+  保留最近 12 条（<code>KEEP_RECENT</code>）原样；旧工具结果截 1200 字、旧正文截 2000 字；
+  仍超则丢弃最旧工具调用组（保留最近 2 组）；再超截 500/700 字。预算
+  <code>CONTEXT_BUDGET = 90000</code>（引擎 131072 减去估算误差与答案余量）。</div>
+  <div class="kv"><b class="lbl lbl-ver">验证</b><code>test-fit.mjs</code>（29K 会话）与
+  <code>test-fit2.mjs</code>（221K → 压缩至 ~90K）均返回 200，答案语义连贯。</div>
+</article>
+
+<article class="ev">
+  <h3><span class="tag t-infra">基建</span>#12 对话太长：项目存档并导入新会话</h3>
+  <div class="when">2026-12-15 21:28–21:32 本地</div>
+  <div class="kv"><b class="lbl lbl-sym">动因</b>会话 7.4MB、60 条消息，每轮都拖着全部历史，用户要求存档迁移。</div>
+  <div class="kv"><b class="lbl lbl-fix">做法</b>① 写全量交接文档 <code>HANDOFF.md</code>；
+  ② 打包 <code>llm-webui-backups\llm-webui-project-2026-12-15.zip</code>（371KB，排除可自动下载的
+  <code>models/</code>）；③ 调 Strata 主机官方接口 <code>POST /api/chats/import</code> 创建新会话
+  <b>s_llmwebuiarch「llm-webui 项目交接（存档导入）」</b>，首条消息即完整交接内容。</div>
+  <div class="kv"><b class="lbl lbl-why">途中两个坑</b>① 主机端口不是代码默认的 8791，实测是
+  <b>47831</b>（shell-prefs 的 DEFAULT_PORT）；② PowerShell <code>Get-Content/Set-Content</code>
+  不带 <code>-Encoding</code> 会把 UTF-8 文件写成 GBK，脚本直接报废，删掉重写解决。</div>
+</article>
+
+<article class="ev">
+  <h3><span class="tag t-infra">基建</span>#13 看门狗：崩溃自愈、随 Strata 起停</h3>
+  <div class="when">2026-12-15 深夜</div>
+  <div class="kv"><b class="lbl lbl-fix">做法</b><code>watchdog.ps1</code> 每 8 秒检查：
+  引擎 18500 <code>/health</code> 返回 <code>loaded=true</code> 且 18000 未监听 → 自动拉起
+  server.mjs（崩溃同样自愈）；引擎离线持续超过 120 秒（如用户退出 Strata）→ 杀掉 server.mjs，
+  Strata 回来后自动再拉起。</div>
+  <div class="kv"><b class="lbl lbl-fix">自启动</b>登录时由启动文件夹
+  <code>%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\StrataWebUI-Watchdog.vbs</code>
+  静默启动（计划任务方案因需要管理员权限被拒）。两条路径均端到端验证。</div>
+  <div class="note">注意：server.mjs 由看门狗以 Start-Process 拉起，属其进程树——杀看门狗会连带杀掉
+  webui。改代码后重启：先杀 server.mjs，看门狗 8 秒内拉新进程；或手动杀看门狗再手动启动。</div>
+</article>
+
+<div class="day">2026-12-15 深夜 ～ 2026-12-16 凌晨 · 第三阶段：搜索与输出质量</div>
+
+<article class="ev">
+  <h3><span class="tag t-fix">修复</span>#14 过度搜索 + 无答案收尾</h3>
+  <div class="when">2026-12-15 深夜（由「人皮客栈」会话暴露）</div>
+  <div class="kv"><b class="lbl lbl-sym">现象</b>模型反复搜索不肯收尾，或收尾时仍吐工具调用、没有成文答案。</div>
+  <div class="kv"><b class="lbl lbl-fix">修复</b>
+  <ul>
+    <li><code>TOOL_HINT</code> 加省钱约束：简单问题 ≤1-2 次搜索、告知 12 次硬预算、弱结果只换词一次、够证据就停手写答案；</li>
+    <li>服务端硬预算 <code>TOOL_CALL_BUDGET = 12</code>：累计工具调用达预算即置 <code>forceFinal</code>（与轮上限同一收尾路径）；</li>
+    <li>兜底链：收尾轮仍要调工具（结构化或原始 XML）→ <code>startNoToolsRetry()</code> 去掉全部工具定义 +
+    追加「直接写答案」user 消息再试一次；两次都失败才发 error 事件；</li>
+    <li>最终轮开头缓冲 12 字符做 <code>RAW_CALL_RE</code> 判定，原始工具调用 XML 不再漏屏（整轮丢弃）。</li>
+  </ul></div>
+  <div class="kv"><b class="lbl lbl-ver">验证</b><code>test-replay.mjs</code> 向活服务器回放原问题。</div>
+</article>
+
+<article class="ev">
+  <h3><span class="tag t-fix">修复</span>#15 无密钥搜索质量改造：并行维基百科源</h3>
+  <div class="when">2026-12-16 凌晨</div>
+  <div class="kv"><b class="lbl lbl-why">根因</b>无密钥的 DDG/Bing 对中文、中英混合长尾查询本身给不出相关结果
+  （Bing 返回「感冒vs流感 / Paycheck Advance」等热门兜底，DDG 返回 daycare）——不是解析器坏了，是源能力弱。
+  桌面共享的 <code>web-search-*.mjs</code> 是只读模块，所有改进做在 server.mjs 层。</div>
+  <div class="kv"><b class="lbl lbl-fix">新架构</b><code>web_search</code> 用 <code>Promise.allSettled</code> 并行跑
+  [DDG→Bing 兜底（原 web 路径，标 <code>source:'web'</code>）] + [维基百科全文搜索 API]；
+  两边各过 <code>keepRelevant()</code>（查询 token 零重叠＝趋势流垃圾，剔除），合并去重后按
+  <code>relevanceScore()</code> 降序取前 12（标题命中 3 分、正文/URL 命中 1 分）；
+  <code>queryTokens()</code> 提取 2+ 字符词去英文停用词，CJK 无空格串补 2-gram。</div>
+  <div class="kv"><b class="lbl lbl-why">维基实测三要点</b>
+  <ul>
+    <li><b>User-Agent 是命门</b>：浏览器 UA（Chrome/131）被维基 API 429 限流，描述性 UA
+    <code>strata-webui/1.0</code> 返回 200；429 时退避 700ms 重试一次；</li>
+    <li><b>词越少越准</b>：完整长句稀释命中。<code>wikiSearchBest()</code> 对「首词/前两词/全文」多形式 ×
+    语言（CJK 查询 zh+en 双语、否则仅 en）并行搜索，按标题去重合并；</li>
+    <li>中文维基「恐怖旅舍」＝ Hostel 主条目（含斯洛伐克/捷克抗议内容）；英文有
+    “Hostel (2005 film)” / “Hostel (film series)” / “Hostel: Part II”。</li>
+  </ul></div>
+  <div class="kv"><b class="lbl lbl-fix">提示词</b><code>TOOL_HINT</code> 增加「用短关键词搜索而非完整句子」指引。</div>
+  <div class="kv"><b class="lbl lbl-ver">验证</b><code>test-search2.mjs</code>（单元）确认影片条目排前、垃圾被滤；
+  <code>test-replay.mjs</code> 端到端：12 次工具调用、无错误、48 秒产出约 1700 字答案——
+  纠正前提（捷克斯洛伐克 1993 已分裂）、区分捷克（拍摄地：卡罗维瓦利/克鲁姆洛夫/布拉格废弃医院）与
+  斯洛伐克（故事背景地：布拉迪斯拉发）、引用维基 + screendaily、结论诚实（无可量化旅游拉动，
+  主要是知名度/取景地话题 + 当地不满）。对照实验脚本 <code>test-wiki2-5.mjs</code>。</div>
+</article>
+
+<article class="ev">
+  <h3><span class="tag t-fix">修复</span>#16 语言漂移：纯中文输出</h3>
+  <div class="when">2026-12-16 凌晨</div>
+  <div class="kv"><b class="lbl lbl-sym">现象</b>qwen 在中文答案里随机夹杂英文词（如「因电影 continued 吸引游客」），
+  偶用半角标点。</div>
+  <div class="kv"><b class="lbl lbl-fix">修复</b>新增 <code>LANGUAGE_HINT</code> 常量，经
+  <code>appendSystemHint()</code> 注入 system 消息，<b>对所有请求生效</b>（不只工具模式）；
+  防重复注入，兼容 string 与多模态数组两种 content。要求：同语言作答、中文用纯中文不夹英文词、
+  全角标点、通用地名中文化、专名/URL/代码保留原文。<code>appendSystemHint()</code> 取代了原先仅在
+  useTools 时注入 TOOL_HINT 的旧逻辑。</div>
+  <div class="kv"><b class="lbl lbl-ver">验证</b>回放同一问题：答案已纯中文（全角标点、人名中文化
+  托马斯·加尔巴维/赫尔德霍娃，仅 BBC 与 URL 留拉丁字母），句中无英语漂移。</div>
+</article>
+
+<article class="ev">
+  <h3><span class="tag t-feat">功能</span>#17 API 搜索多提供商与实测对比</h3>
+  <div class="when">2026-12-16 凌晨</div>
+  <div class="kv"><b class="lbl lbl-fix">做法</b><code>getSearch()</code> 支持
+  <code>exa / tavily / brave / perplexity / deepseek</code>（exa、perplexity 走桌面共享的
+  web-search-keyed.mjs；tavily/brave/deepseek 在 server.mjs 内联）。配置优先级：
+  <code>llm-webui/search-config.json</code>（webui 本地，防桌面端回写覆盖）＞
+  桌面 state.json 的 <code>agentTools.search</code> ＞ 无密钥 DDG+Bing。每次搜索实时重读，
+  改 <code>provider</code> 字段即切换、无需重启；keyed 结果跳过 Bing 兜底（isKeyedSearch）。</div>
+  <div class="kv"><b class="lbl lbl-ver">免费性实测</b>Tavily 真正免卡免费（约 1000 credits/月，已验证）；
+  Exa 注册送免费 credits（质量最好、最快）；Brave 现需绑卡（约 $5/月）故非真免费。
+  <code>test-keyed.mjs</code> 用假 key 验证降级路径。</div>
+  <div class="kv"><b class="lbl lbl-ver">三家对比</b>（同一「人皮客栈」问题回放）：<b>Exa 最佳</b>——29 秒、
+  6 次工具调用、来源最丰富权威（BBC、radio.cz、捷克电影委员会、SME 日报、官方旅游局）；
+  <b>Tavily 次之</b>——151 秒、来源较好（movie-locations、expats.cz）；<b>无密钥路径最弱</b>。
+  当前 <code>search-config.json</code> 设为 exa（Tavily key 仍有效，改 provider 即切回）。</div>
+</article>
+<div class="day">2026-12-16 · 第四阶段：文档与交付</div>
+
+<article class="ev">
+  <h3><span class="tag t-infra">基建</span>#18 开发记录文档化与交付</h3>
+  <div class="when">2026-12-16 凌晨</div>
+  <div class="kv"><b class="lbl lbl-fix">做法</b>① <code>HANDOFF.md</code> §5 补记第 8 条（LANGUAGE_HINT 语言漂移修复）；
+  ② 手机友好开发记录 <code>dev-log</code> 四件套（<code>dev-log.md / .html / .pdf / .png</code>，卡片式排版、竖屏长图）；
+  ③ 本全量记录与工作区根目录 <code>dev-record-full.html</code> 合并同步，网页端经 <code>/devlog.html</code> 访问；
+  ④ 存长期记忆 4 条（看门狗、搜索改造、Exa/Tavily 配置、语言修复）。</div>
+</article>
+<div class="day">2026-12-16 · 第五阶段：MCP 接入与回退</div>
+
+<article class="ev">
+  <h3><span class="tag t-infra">基建</span>#19 豆包搜索 MCP 接入与回退</h3>
+  <div class="when">2026-12-16 上午</div>
+  <div class="kv"><b class="lbl lbl-why">缘起</b>想把豆包网页搜索 MCP 接进 Strata，让手机 webui 的搜索更强。查实 Strata 原生支持 MCP：<code>serve/mcp.py</code>，<code>mcp_servers</code> 配置键（stdio / Streamable HTTP 双传输），工具名 <code>server__tool</code>，引擎自跑 MCP 轮次，客户端请求带 <code>strata_mcp:true</code> 即生效。</div>
+  <div class="kv"><b class="lbl lbl-fix">接入</b>官方包 <code>mcp-server-askecho-search-infinity</code>（uvx stdio 启动，单工具 <code>web_search</code>，后端 <code>open.feedcoopapi.com/search_api/web_search</code>）；实例配置写 <code>mcp_servers</code>、server.mjs 加 <code>out.strata_mcp = true</code>。</div>
+  <div class="kv"><b class="lbl lbl-sym">实测</b>用用户提供的 <code>ark-</code> 模型 key 直连后端返回 <code>invalid_api_key</code>（700901）：搜索 API 与方舟模型 key 是两套 key，搜索要单独付费开通。用户遂决定回退。</div>
+  <div class="kv"><b class="lbl lbl-fix">回退</b>实例配置去 <code>mcp_servers</code>（桌面端重建时本已冲掉）、server.mjs 删 <code>strata_mcp</code> 行；重启引擎与 webui，/health 与 18000/18443 验证通过。</div>
+  <div class="kv"><b class="lbl lbl-why">附带发现</b>① 桌面端每次重启重建 <code>native-instances/*.json</code>（UUID 变化），手改配置不跨重启保留；② <code>F:\Strata\node</code> 只有 node.exe 无 npx，uvx 在系统 PATH；③ 启动文件夹 VBS 启动器因 UTF-8 中文注释整夜失效（wscript 按 ANSI 解码吞换行），改纯 ASCII 实测复活；④ 今晨 Strata 重启后 18000/18443 与会话后台任务全丢，手动拉起。</div>
+</article>
+<div class="day">2026-12-16 午 ～ 12-17 · 第六阶段：渲染与手机端体验</div>
+
+<article class="ev">
+  <h3><span class="tag t-fix">修复</span>#20 Markdown 渲染增强与长 token 溢出</h3>
+  <div class="when">2026-12-16 午</div>
+  <div class="kv"><b class="lbl lbl-fix">做法</b>① <code>md()</code> 支持 GFM 表格（竖线表 + 分隔行渲染为
+  <code>&lt;table&gt;</code>，手机端横向滚动 <code>tblwrap</code>）；② 代码块 / SVG / 表格占位符抽取
+  （<code>\u0000C/S/I n\u0000</code>）避免正则互踩；③ 长 token 连串溢出：助手气泡加
+  <code>overflow-wrap:anywhere</code> 系守卫；④ 裸 URL 自动识别为链接、链接加下划线。</div>
+</article>
+
+<article class="ev">
+  <h3><span class="tag t-ui">UI</span>#21 手机端排版对齐桌面版</h3>
+  <div class="when">2026-12-17</div>
+  <div class="kv"><b class="lbl lbl-sym">缘起</b>用户截图对比：手机端助手气泡带灰底框、标题过大、行距过密，与桌面版观感不一致。</div>
+  <div class="kv"><b class="lbl lbl-fix">做法</b>≤640px 下：助手气泡去底色改平铺（flat bubble）、
+  加粗小标题降为 body 字号、段距/行距放宽、松散列表（空行分隔的列表项）合并渲染；
+  验证：手机视口 390x844 截图对齐桌面版面。</div>
+</article>
+<div class="day">2026-12-18 · 第七阶段：图文回复与工具条</div>
+
+<article class="ev">
+  <h3><span class="tag t-feat">功能</span>#22 图文回复：web_image / gen_image / imgproxy</h3>
+  <div class="when">2026-12-18 上午</div>
+  <div class="kv"><b class="lbl lbl-why">缘起</b>用户问「布拉格老城广场」希望回复配真实照片；泛化需求：回复能带图。</div>
+  <div class="kv"><b class="lbl lbl-fix">做法</b>① 新工具 <code>web_image</code>：Exa
+  <code>imageLinks/richImageLinks</code> 取真图，Wikimedia Commons 无密钥兜底；
+  ② 新工具 <code>gen_image</code>：ComfyUI Z-Image-Turbo 8 步工作流，端口扫描
+  <code>[8189, 8188]</code>（用户内嵌实例在 8189），产物拷入 <code>llm-webui/gen/</code> 经
+  <code>/gen/&lt;file&gt;</code> 提供；③ <code>/imgproxy?url=</code> 服务端代理绕防盗链；
+  ④ 前端 <code>md()</code> 渲染 <code>![alt](url)</code> 为 <code>&lt;img class="mdimg"&gt;</code>，
+  <code>onerror</code> 自动回退 imgproxy；⑤ TOOL_HINT 注入配图指引（web 图为主、生图为辅）。</div>
+  <div class="kv"><b class="lbl lbl-sym">验证</b>手机视口实测：布拉格问题渲染 2 张真实网络照片；
+  「戴眼镜的猫在图书馆」生图 1.1MB 渲染 292x292 带中文说明。</div>
+</article>
+
+<article class="ev">
+  <h3><span class="tag t-ui">UI</span>#23 工具调用折叠条</h3>
+  <div class="when">2026-12-18</div>
+  <div class="kv"><b class="lbl lbl-sym">缘起</b>用户截图：长回复里几十条全宽「联网搜索：」折叠条堆叠，部分标签空白（桌面工具无 query 字段走了旧默认标签）。</div>
+  <div class="kv"><b class="lbl lbl-fix">做法</b>① 标签按类型区分：联网搜索 / 打开网页 / 图片搜索 /
+  本地生图 / 工具调用：xxx，永不留空；② 连续工具调用合并为一条「使用了 N 个工具」细条，
+  点开才见单次调用；单个调用直接显示带查询词的单条；③ 实时流式与历史回放共用同一分组渲染。</div>
+  <div class="kv"><b class="lbl lbl-sym">验证</b>70K 长会话（24 次调用）收为一条；新提问实时回复单条带查询词、来源链接齐全、无控制台报错。</div>
+</article>
+
+<article class="ev">
+  <h3><span class="tag t-infra">基建</span>#24 全量备份 2026-12-18</h3>
+  <div class="when">2026-12-18</div>
+  <div class="kv"><b class="lbl lbl-fix">做法</b><code>llm-webui-backups/llm-webui-project-2026-12-18.zip</code>
+  （2.09MB，56 条目，不含 models/ 461MB 语音模型、gen/ 与日志），README 补增量功能状态与回滚方法。</div>
+</article>
+
+<div class="day">2026-12-18 晚 · 排查与可观测性</div>
+
+<article class="ev">
+  <h3><span class="tag t-infra">基建</span>#25 手机端无回复排查 + <code>/api</code> 请求日志</h3>
+  <div class="when">2026-12-18 晚</div>
+  <div class="kv"><b class="lbl lbl-sym">缘起</b>Redmi 打开 web 端发送消息后无回复。当日 14:47 证书重生成、16:32 服务器重启后，手机旧标签页仍挂在旧连接上——页面能打开但发送通道已失效（netstat 只见大量 TIME_WAIT 重连，无聊天流量）。</div>
+  <div class="kv"><b class="lbl lbl-fix">做法</b>① <code>server.mjs</code> handler 入口新增 <code>/api/*</code> 请求日志（方法/路径/来源 IP），重启服务生效，旧日志备份 <code>server-out.prev.log</code>；② 本机先验证链路：<code>/api/backends</code> 在线、<code>/api/chat</code> 流式正常、手机视口 390×844 模拟发送实测有回复；③ 用户重装 CA + 重启浏览器后，日志确认 <code>POST /api/chat &lt;- 192.168.31.182</code> 到达、回答写回共享聊天库（rev=2），问题闭环。</div>
+  <div class="kv"><b class="lbl lbl-why">教训</b>「页面能打开」≠「连接可用」：证书变更/服务重启后，手机侧长连接（EventSource/SSE）全部失效，页面看似正常但发送无反应。排查顺序：先确认请求是否到达服务器（看 <code>/api</code> 日志），再查前端。</div>
+</article>
+
+
+</div>
+
+<h2 id="pitfalls">三、踩坑与教训</h2>
+<ol>
+  <li><b>死代码陷阱</b>：<code>forceFinal</code> 写了却没接线，问题复现时才发现——收尾逻辑必须有触发它的测试。</li>
+  <li><b>引擎从不截断</b>：超 131072 直接 400，所有长度守卫必须做在发送端。</li>
+  <li><b>估算器偏低 10%</b>：estTokens（CJK 1/字、其他 1/4 字符）估 201809 vs 引擎 221061，预算必须留足余量。</li>
+  <li><b>图片不是元凶</b>：888KB JPEG 仅 ~305 vision token，排查溢出时别先怪图片。</li>
+  <li><b>Web Speech API 是云依赖</b>：国内安卓网络到不了谷歌，必须有本地识别回退。</li>
+  <li><b>Windows 编码三连</b>：Python stdout 默认 cp936 要 reconfigure；PowerShell
+  Get/Set-Content 不带 <code>-Encoding</code> 会把 UTF-8 写坏；控制台 GBK 显示乱码。</li>
+  <li><b>沙箱 spawn 管道 EPERM</b>：子进程 stdio 用文件描述符，不用管道。</li>
+  <li><b>node 不在 PATH</b>：只有 <code>F:\Strata\node\node.exe</code>，所有脚本写全路径。</li>
+  <li><b>主机端口不是 8791</b>：实测 47831（shell-prefs DEFAULT_PORT），连不上先扫端口。</li>
+  <li><b>桌面端会回写覆盖配置</b>：搜索配置放 webui 本地文件，不写桌面 state.json。</li>
+  <li><b>维基 API 认 UA</b>：浏览器 UA 被 429，描述性 UA 才 200。</li>
+  <li><b>看门狗进程树</b>：server.mjs 是看门狗拉起的子进程，杀看门狗会连带杀 webui。</li>
+  <li><b>VBS 启动脚本编码</b>：wscript 按 ANSI(cp936) 解码 .vbs；UTF-8 中文注释会吞掉换行、把下一行并入注释，启动脚本「成功运行」实则空转。启动脚本写纯 ASCII。</li>
+  <li><b>桌面端重建实例配置</b>：<code>native-instances/*.json</code> 每次重启被桌面端重建（UUID 变化）；接 MCP 须改当前活跃文件并重启引擎。</li>
+  <li><b>ComfyUI 端口不是 8188</b>：用户内嵌实例跑在 8189（<code>F:\ComfyUI</code>），8188 是自启兜底；端口写死会超时，必须扫描。</li>
+  <li><b>单引号字符串里的撇号</b>：server.mjs 的 TOOL_HINT 等是单引号串，<code>user's</code> 之类撇号直接炸语法；改完必跑 <code>node --check</code>。</li>
+  <li><b>浏览器会重置视口</b>：服务重启后桌面端浏览器回 1280x800 且偶发 evaluate 挂起；验证手机效果须重开 URL + 重设 390x844。</li>
+</ol>
+
+<h2 id="facts">四、环境事实速查</h2>
+<div class="tblwrap"><table>
+  <tr><th>项目</th><th>值</th></tr>
+  <tr><td>推理引擎</td><td><code>http://127.0.0.1:18500</code>，模型 <code>qwen4-35b-a3b-ud-q4_k_xl</code>，上下文 131072，支持 <code>tool_choice:'none'</code></td></tr>
+  <tr><td>引擎密钥</td><td><code>~/.strata/data/native-instances/*.json</code>（取含 host+port 的最新文件）</td></tr>
+  <tr><td>Node</td><td><code>F:\Strata\node\node.exe</code>（不在 PATH）</td></tr>
+  <tr><td>Web 服务端口</td><td>HTTP 18000 ／ HTTPS 18443（手机麦克风需 HTTPS）</td></tr>
+  <tr><td>Strata 主机</td><td><code>http://127.0.0.1:47831</code>；导入会话 <code>POST /api/chats/import</code>（需 <code>x-strata-client</code> 头）</td></tr>
+  <tr><td>聊天库</td><td><code>~/.strata/data/chats/*.json</code>，结构 <code>{v, rev, savedAt, session:{id, title, messages}}</code></td></tr>
+  <tr><td>上下文守卫</td><td><code>CONTEXT_BUDGET = 90000</code>，<code>KEEP_RECENT = 12</code></td></tr>
+  <tr><td>工具预算</td><td><code>MAX_ROUNDS = 10</code>，<code>TOOL_CALL_BUDGET = 12</code></td></tr>
+  <tr><td>语音识别</td><td>faster-whisper small / int8 / CPU（Python 3.12 已装）</td></tr>
+  <tr><td>搜索源</td><td>无密钥 DDG+Bing+维基并行；API 源 exa（当前）/ tavily / brave</td></tr>
+  <tr><td>ComfyUI</td><td>用户内嵌实例 <code>http://127.0.0.1:8189</code>（Z-Image-Turbo），兜底自启 8188；输出 <code>F:\ComfyUI\ComfyUI\output</code>；webui 侧产物在 <code>llm-webui/gen/</code> 经 <code>/gen/</code> 提供</td></tr>
+  <tr><td>图片来源</td><td>Exa imageLinks / Wikimedia Commons；防盗链走 <code>/imgproxy?url=</code></td></tr>
+</table></div>
+
+<h2 id="files">五、文件清单</h2>
+<div class="tblwrap"><table>
+  <tr><th>文件</th><th>作用</th></tr>
+  <tr><td><code>server.mjs</code></td><td>核心：代理、SSE、agent 工具循环、fitToContext、STT 接口、静态服务（约 1230 行）</td></tr>
+  <tr><td><code>stt.py</code></td><td>faster-whisper 本地识别脚本</td></tr>
+  <tr><td><code>public/</code></td><td>前端单页（index.html / app.js / app.css）+ 本页 devlog.html</td></tr>
+  <tr><td><code>server.crt / server.key</code></td><td>自签 HTTPS 证书</td></tr>
+  <tr><td><code>watchdog.ps1</code></td><td>看门狗脚本（启动文件夹 VBS 静默拉起）</td></tr>
+  <tr><td><code>start-webui.cmd</code></td><td>一键启动脚本</td></tr>
+  <tr><td><code>search-config.json</code></td><td>API 搜索提供商配置（webui 本地，防桌面回写）</td></tr>
+  <tr><td><code>HANDOFF.md</code></td><td>全量交接文档（新会话的上下文来源）</td></tr>
+  <tr><td><code>test-*.mjs</code></td><td>验证脚本：fit / fit2 / replay / search2 / wiki2-5 / keyed / calibrate / imgtest / est-size / e2e</td></tr>
+  <tr><td><code>dev-log.* ／ dev-record-full.html</code></td><td>开发记录交付物：手机四件套（md / html / pdf / png）＋工作区根目录全量记录副本</td></tr>
+  <tr><td><code>gen/</code></td><td>gen_image 产物目录，经 <code>/gen/&lt;file&gt;</code> 在回复中渲染</td></tr>
+  <tr><td><code>llm-webui-backups/*.zip</code></td><td>存档：voice 版备份 + 2026-12-15 项目存档 + 2026-12-18 全量备份（2.09MB，不含 models/）</td></tr>
+</table></div>
+
+<h2 id="verify">六、验证命令</h2>
+<pre><code># 语法检查
+F:\Strata\node\node.exe --check server.mjs
+
+# 上下文压缩守卫（期望：200、完整中文长答案 / 200、无报错）
+F:\Strata\node\node.exe test-fit.mjs
+F:\Strata\node\node.exe test-fit2.mjs
+
+# 搜索质量（期望：相关维基/web 结果排前、垃圾被滤）
+F:\Strata\node\node.exe test-search2.mjs
+
+# 端到端回放（期望：工具调用正常、无 XML 泄漏、纯中文成文答案）
+F:\Strata\node\node.exe test-replay.mjs
+
+# API 搜索降级（假 key 测试）
+F:\Strata\node\node.exe test-keyed.mjs</code></pre>
+
+<h2 id="future">七、现状与展望</h2>
+<div class="card">
+  <p><b>现状</b>：全部功能已验证；服务器由看门狗常驻；无已知未修 bug。</p>
+  <p><b>待定</b>：搜索提供商三选一——保持 <b>Exa</b>（当前）／ 切回 <b>Tavily</b>（key 仍有效）／ 双路并行（需小改 <code>getSearch()</code>）。</p>
+  <p><b>可选改进</b>：</p>
+  <ul>
+    <li>让 <code>getSearch()</code> 并行查 exa + tavily 取并集（最大覆盖 + 冗余），需改代码；</li>
+    <li>旧正文用「摘要」替代硬截断；</li>
+    <li>手机端上下文计量条显示压缩后占用；</li>
+    <li>多模型切换 UI（已有 modelSel，后端目前固定单引擎）。</li>
+  </ul>
+</div>
+
+<footer>
+  llm-webui 全量开发记录 · 生成于 2026-12-16 01:15 · 合并更新于 01:30 · #19 更新于 10:05 ·
+  #20–#24 增补于 2026-12-18 11:30 · #25 增补于 2026-12-18 17:40 · 前史（12-12→14）并入自 2026年度回顾存档 ·
+  依据：原开发会话（s_9eb6i6szcwjz）全量历史、HANDOFF.md（含 2026-12-16 更新）、
+  server.mjs / app.js 当前代码与 2026-12-18 备份包。
+  本页为自包含单文件，手机可直接打开，也可经 web 服务访问：<code>/devlog.html</code>。
+</footer>
+
+</div>
+<a id="top" href="#summary" aria-label="回到顶部">↑</a>
+</body>
+</html>

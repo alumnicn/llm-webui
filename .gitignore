@@ -1,0 +1,8 @@
+models/
+*.log
+
+last-answer.txt
+gen/
+dev-log.*
+dev-record-full.*
+server.key

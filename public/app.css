@@ -1,0 +1,424 @@
+/* Layout glue for the Strata webui, on top of the desktop app's own stylesheet
+   (host/host.css). Everything visual here uses the host design tokens. */
+[hidden] { display: none !important; }
+
+:root { --st-content-fs: 15px; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--st-bg); color: var(--st-ink); font-family: var(--st-font); -webkit-font-smoothing: antialiased; overscroll-behavior: none; }
+img { max-width: 100%; }
+button { font-family: var(--st-font); }
+
+/* ---------- app shell: sidebar on desktop, drawer on phones ---------- */
+.app { height: 100dvh; }
+.main { position: relative; }
+.nav-toggle { display: none; }
+
+@media (max-width: 899px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  /* Phones: scroll the whole document instead of an inner pane, so the
+     system long-screenshot (scroll capture) can stitch the full chat. */
+  /* host.css pins html/body to overflow:hidden; phones need a real
+     document scroller for touch scrolling and sticky headers. */
+  html, body { height: auto; overflow: visible; }
+  .app { height: auto; min-height: 100dvh; }
+  .main__body { flex: 1 0 auto; overflow: visible; }
+  .st-header { position: sticky; top: 0; z-index: 30; }
+  .modelrow { position: sticky; top: 60px; z-index: 29; }
+  .composer { position: sticky; bottom: 0; z-index: 25; background: var(--st-bg); }
+  .nav {
+    position: fixed; z-index: 40; top: 0; bottom: 0; left: 0;
+    width: min(84vw, 320px);
+    transform: translateX(-103%);
+    transition: transform var(--st-t-local) var(--st-ease);
+    box-shadow: var(--st-sh-pop);
+  }
+  .nav[data-open="true"] { transform: none; }
+  .nav-toggle { display: inline-flex; }
+  #btnNewMobile { display: inline-flex; }
+  /* Five icon buttons no longer fit the desktop header metrics on a phone;
+     tighten gap/padding so the settings gear stays on screen. */
+  .st-header { gap: 8px; padding: 0 12px; }
+  /* The QR code is for opening the page on a phone; pointless on a phone. */
+  #btnQr { display: none; }
+}
+@media (max-width: 400px) {
+  /* Narrow phones: shrink the lockup so the top bar never clips. */
+  .st-header .brand--lockup { width: 96px !important; }
+}
+
+/* ---------- sidebar extras ---------- */
+@media (min-width: 900px) { #btnConvClose { display: none; } }
+/* host.css collapses the sidebar grid track to 64px below 1280px, expecting
+   the desktop app's JS to swap the nav into icon-rail mode. We ship no host
+   JS, so in 900-1279px (tablet landscape) the full nav content gets squeezed
+   into the 64px track. Restore the real sidebar width across that range. */
+@media (min-width: 900px) and (max-width: 1279px) {
+  .app { grid-template-columns: 268px minmax(0, 1fr); }
+  /* Landscape space is scarce: let the header panel button collapse the
+     conversation list to a zero-width track (clipped, not reflowed).
+     Give it a real button look — the ghost icon vanished against the
+     header on tablets. */
+  .st-header .nav-toggle {
+    display: inline-flex;
+    background: var(--st-surface-2);
+    border: 1px solid var(--st-line);
+    color: var(--st-ink);
+  }
+  .st-header .nav-toggle:hover { background: var(--st-line-soft); }
+  #btnNewMobile { display: inline-flex; }
+  .app { transition: grid-template-columns .18s var(--st-ease); }
+  .app[data-nav-closed="true"] { grid-template-columns: 0 minmax(0, 1fr); }
+  .app[data-nav-closed="true"] .nav { overflow: hidden; }
+}
+.nav-new { padding: 12px 12px 4px; }
+/* Desktop has the big 新对话 button in the sidebar; phones get a compact
+   one in the top bar instead of hiding it inside the drawer. */
+@media (min-width: 900px) { #btnNewMobile { display: none; } }
+/* host.css restyles .st-btn--primary in several layers; pin the new-chat
+   button so it always renders as the desktop app's dark primary. */
+#btnNew {
+  background: var(--st-primary-bg);
+  border: 1px solid var(--st-primary-edge);
+  color: var(--st-primary-ink);
+}
+#btnNew:hover { background: var(--st-primary-hover); }
+#btnNew:active { transform: scale(.97); }
+.conv-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 12px; border-radius: 10px; cursor: pointer;
+  color: var(--st-ink); font-size: var(--st-fs-md);
+}
+.conv-item:hover { background: var(--st-surface-2); }
+.conv-item.active { background: var(--st-accent-tint); color: var(--st-accent-text); }
+.conv-item .t {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-weight: 600;
+}
+.conv-item .del {
+  opacity: 0; border: 0; background: transparent; cursor: pointer;
+  color: var(--st-danger-text); width: 26px; height: 26px; border-radius: 8px; flex: none;
+  font-size: 12px; line-height: 1;
+}
+.conv-item:hover .del, .conv-item:focus-within .del { opacity: 1; }
+.conv-item .del:hover { background: var(--st-danger-tint); color: var(--st-danger-text); }
+@media (hover: none) { .conv-item .del { opacity: .8; } }
+
+.st-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: var(--st-fs-xs); font-weight: 600;
+  padding: 5px 10px; border-radius: var(--st-r-pill);
+  background: var(--st-accent-tint); color: var(--st-accent-text);
+}
+.st-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.st-badge.off { background: var(--st-surface-2); color: var(--st-ink-muted); }
+
+/* ---------- model row ---------- */
+.modelrow {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 16px;
+  background: var(--st-surface);
+  border-bottom: 1px solid var(--st-line);
+  flex: none;
+}
+.modelrow__spacer { flex: 1; }
+.modelchip {
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 34px; padding: 0 10px 0 12px;
+  border: 1px solid var(--st-line); border-radius: var(--st-r-pill);
+  background: var(--st-surface);
+}
+.modelchip:hover { background: var(--st-surface-2); }
+.modelchip__dot {
+  width: 10px; height: 10px; border-radius: 50%; flex: none;
+  background: linear-gradient(135deg, #a78bfa, #f472b6);
+}
+.modelchip select {
+  appearance: none; -webkit-appearance: none;
+  border: 0; background: transparent; outline: 0; cursor: pointer;
+  height: 32px; padding: 0;
+  font: 600 var(--st-fs-sm)/32px var(--st-font); color: var(--st-ink);
+  max-width: 46vw; text-overflow: ellipsis;
+}
+.modelchip__chev { color: var(--st-ink-muted); pointer-events: none; flex: none; }
+
+@media (max-width: 480px) {
+  .modelrow { padding: 10px 12px; gap: 8px; }
+  .modelchip select { max-width: 30vw; }
+}
+
+/* ---------- chat area ---------- */
+.chat-intro {
+  margin: auto; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 40px 20px; color: var(--st-ink-muted);
+}
+.chat-intro img { width: 56px; height: 56px; }
+.chat-intro h1 { margin: 0; font-size: var(--st-fs-xl); font-weight: 900; color: var(--st-ink); letter-spacing: -.01em; }
+.chat-intro p { margin: 0; font-size: var(--st-fs-md); line-height: 1.6; }
+
+/* "Load older messages" bar shown above a virtualized batch (see app.js). */
+.load-older {
+  display: block; margin: 4px auto 16px; padding: 9px 20px;
+  border: 1px solid var(--st-line); border-radius: var(--st-r-pill, 9999px);
+  background: var(--st-surface); color: var(--st-ink-muted);
+  font-size: var(--st-fs-sm); cursor: pointer;
+  transition: border-color var(--st-dur) var(--st-ease), color var(--st-dur) var(--st-ease);
+}
+.load-older:hover { border-color: var(--st-accent-text, var(--st-accent)); color: var(--st-ink); }
+
+.st-bubble pre {
+  background: var(--st-code-bg); color: var(--st-code-ink);
+  border-radius: 12px; padding: 12px 14px; overflow-x: auto;
+  font: 400 13px/1.55 var(--st-font-mono);
+}
+.st-bubble pre code { background: none; padding: 0; font: inherit; }
+.st-bubble code.inline {
+  background: color-mix(in srgb, var(--st-ink) 7%, transparent);
+  padding: 1px 5px; border-radius: 6px; font-size: .92em;
+}
+.st-bubble p { margin: 0 0 12px; text-wrap: pretty; }
+.st-bubble p:last-child { margin-bottom: 0; }
+.st-bubble ul, .st-bubble ol { margin: 6px 0; padding-left: 22px; }
+.st-bubble li { margin: 6px 0; }
+.st-bubble h1, .st-bubble h2, .st-bubble h3, .st-bubble h4 { margin: 18px 0 8px; line-height: 1.3; text-wrap: balance; }
+.st-bubble h1:first-child, .st-bubble h2:first-child, .st-bubble h3:first-child, .st-bubble h4:first-child { margin-top: 0; }
+.st-bubble a { color: var(--st-info-text); text-decoration: underline; text-underline-offset: 2px; }
+.st-bubble hr { border: 0; border-top: 1px solid var(--st-line); margin: 12px 0; }
+.st-bubble .tblwrap { overflow-x: auto; margin: 10px 0; -webkit-overflow-scrolling: touch; }
+.st-bubble .tblwrap table { border-collapse: collapse; width: 100%; font-size: 0.95em; }
+.st-bubble .tblwrap th, .st-bubble .tblwrap td { border: 1px solid var(--st-line); padding: 5px 8px; }
+.st-bubble .tblwrap th { background: var(--st-line-soft); }
+.st-bubble .svgwrap { margin: 10px 0; padding: 10px; background: var(--st-surface); border: 1px solid var(--st-line); border-radius: 12px; }
+.st-bubble .svgwrap svg { display: block; max-width: 100%; height: auto; }
+.st-bubble img.mdimg { display: block; max-width: 100%; height: auto; margin: 10px 0; border-radius: 12px; background: var(--st-surface); }
+.st-bubble { overflow-wrap: anywhere; word-break: break-word; min-width: 0; max-width: 100%; line-height: 1.7; }
+.st-bubble a, .st-bubble code { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  /* ChatGPT/Grok 移动端惯例：助手回复平铺无卡片，靠留白分隔 */
+  .st-msg--assistant .st-bubble {
+    background: transparent; border: 0; padding: 2px 2px 0; border-radius: 0;
+  }
+  .st-bubble h1, .st-bubble h2, .st-bubble h3, .st-bubble h4 {
+    font-size: 1.05em; font-weight: 700; margin: 22px 0 10px;
+  }
+  .st-bubble p { margin: 0 0 16px; }
+  .st-bubble li { margin: 10px 0; }
+  .st-bubble ul, .st-bubble ol { padding-left: 18px; margin: 10px 0; }
+}
+.st-bubble.cursor::after {
+  content: ""; display: inline-block; width: 8px; height: 15px;
+  background: var(--st-accent); vertical-align: -2px; margin-left: 4px;
+  animation: st-blink 1s steps(2) infinite;
+}
+@keyframes st-blink { 50% { opacity: 0; } }
+
+.err-line {
+  color: var(--st-danger-text); background: var(--st-danger-tint);
+  border-radius: 10px; padding: 8px 10px; margin-top: 8px;
+  font-size: var(--st-fs-sm);
+}
+.msg-images { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+.msg-images img {
+  max-width: 220px; max-height: 220px; border-radius: 12px;
+  border: 1px solid var(--st-line); object-fit: cover;
+}
+
+/* ---------- composer: desktop-style quiet card ---------- */
+.composer .st-composer {
+  background: var(--st-surface);
+  border: 1px solid var(--st-line-soft);
+  border-radius: var(--st-r-xl);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, .07), 0 2px 8px rgba(15, 23, 42, .05);
+  padding: 4px 8px 8px;
+  gap: 2px;
+  transition: border-color var(--st-dur) var(--st-ease), box-shadow var(--st-dur) var(--st-ease);
+}
+.composer .st-composer:focus-within {
+  border-color: var(--st-focus);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, .09), 0 0 0 3px color-mix(in srgb, var(--st-focus) 14%, transparent);
+}
+.st-composer textarea { padding: 14px 12px 4px; min-height: 52px; }
+.st-composer__bar { display: flex; align-items: center; gap: 2px; margin-top: 0; }
+.st-composer__bar .spacer { display: block; flex: 1 1 auto; }
+.st-composer__bar button {
+  transition: background-color .15s var(--st-ease), color .15s var(--st-ease),
+              transform .12s var(--st-ease), box-shadow .15s var(--st-ease);
+}
+/* ghost "+" attach button */
+.composer .composer-add { width: 38px; height: 38px; background: transparent; color: var(--st-ink-soft); }
+.composer .composer-add:hover:not(:disabled) { background: var(--st-surface-2); color: var(--st-ink); }
+.composer .composer-add:active:not(:disabled) { transform: scale(.9); }
+/* ghost mic button */
+.composer .composer-mic { width: 38px; height: 38px; color: var(--st-ink-soft); }
+.composer .composer-mic:hover:not(:disabled) { background: var(--st-surface-2); color: var(--st-ink); }
+.composer .composer-mic:active:not(:disabled) { transform: scale(.9); }
+/* dark circular send / stop buttons with real press feedback */
+.composer .composer-send, .composer .composer-stop { width: 42px; height: 42px; margin-left: 4px; }
+.composer .composer-send:active:not(:disabled), .composer .composer-stop:active:not(:disabled) {
+  transform: scale(.88);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, .3);
+}
+.composer .composer-send:disabled { opacity: .38; cursor: not-allowed; }
+
+/* ---------- composer extras ---------- */
+.attachments { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 2px 4px; }
+.attach-chip {
+  position: relative; width: 56px; height: 56px;
+  border-radius: 10px; overflow: hidden;
+  border: 1px solid var(--st-line);
+}
+.attach-chip img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.attach-chip button {
+  position: absolute; top: 2px; right: 2px;
+  width: 18px; height: 18px; border-radius: 50%;
+  background: rgba(0, 0, 0, .55); color: #fff;
+  font-size: 10px; line-height: 1; border: 0; cursor: pointer;
+}
+
+/* ---------- scroll fabs (top / bottom) ---------- */
+.scroll-fabs {
+  position: fixed; right: 16px; bottom: 128px; z-index: 20;
+  display: flex; flex-direction: column; gap: 8px;
+  height: 96px; /* keep both slots stable when one button is hidden */
+}
+.scroll-fab {
+  width: 44px; height: 44px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--st-surface); color: var(--st-ink);
+  border: 1px solid var(--st-line); box-shadow: var(--st-sh-pop);
+  cursor: pointer;
+}
+.scroll-fab:hover { background: var(--st-surface-2); }
+.scroll-fab[hidden] { display: none; }
+.scroll-fab__down { transform: rotate(180deg); }
+
+/* ---------- scrim ---------- */
+.scrim {
+  position: fixed; inset: 0; z-index: 35;
+  background: rgba(15, 23, 42, .38);
+  opacity: 0; transition: opacity .2s var(--st-ease);
+}
+.scrim[hidden] { display: none; }
+.scrim.show { opacity: 1; }
+
+/* ---------- settings drawer ---------- */
+.st-drawer {
+  position: fixed; z-index: 45; top: 0; bottom: 0; right: 0;
+  width: min(92vw, 340px);
+  background: var(--st-surface);
+  border-left: 1px solid var(--st-line);
+  box-shadow: var(--st-sh-pop);
+  transform: translateX(103%);
+  transition: transform var(--st-t-local) var(--st-ease);
+  display: flex; flex-direction: column;
+}
+.st-drawer[data-open="true"] { transform: none; }
+.st-drawer__head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 16px; border-bottom: 1px solid var(--st-line); flex: none;
+  font-size: var(--st-fs-lg);
+}
+.st-drawer__body { padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; }
+.st-field { display: block; }
+.st-label {
+  display: flex; justify-content: space-between; align-items: baseline;
+  font-size: var(--st-fs-sm); font-weight: 600; margin-bottom: 8px;
+}
+.st-label output { color: var(--st-ink-muted); font-weight: 500; }
+.st-slider { width: 100%; accent-color: var(--st-accent); }
+.st-input { width: 100%; box-sizing: border-box; }
+.st-textarea { height: auto; padding: 10px 12px; line-height: 1.5; resize: vertical; }
+
+/* ---------- qr modal ---------- */
+/* host.css styles .modal as a floating card that only shows with [data-open=true]
+   (opacity/visibility/transform). The webui toggles the hidden attribute instead,
+   so pin the overlay behaviour here — :not([hidden]) outranks host's rules. */
+.modal:not([hidden]) {
+  position: fixed; inset: 0; left: 0; top: 0;
+  width: auto; max-height: none;
+  transform: none; opacity: 1; visibility: visible;
+  z-index: 60;
+  background: rgba(15, 23, 42, .4);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  border: 0; border-radius: 0; box-shadow: none;
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+}
+.modal[hidden] { display: none; }
+.qr-card {
+  width: min(92vw, 340px); padding: 20px;
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  text-align: center;
+}
+.qr-img { width: 220px; height: 220px; border-radius: 12px; border: 1px solid var(--st-line); background: #fff; }
+.qr-url { font: 400 12px var(--st-font-mono); color: var(--st-ink-muted); overflow-wrap: anywhere; }
+/* ---- composer chips (reasoning effort + mode), host vocabulary ---- */
+.st-composer__bar { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
+.st-composer__bar .spacer { flex: 1 1 auto; }
+.st-composer__bar .composer-choice { flex: none; }
+.st-composer__bar .composer-choice .st-icon { flex: none; }
+.menu__item { height: auto; min-height: 36px; padding: 7px 10px; align-items: flex-start; }
+.menu__item .st-icon { flex: none; margin-top: 3px; }
+.menu__hint { display: block; font-size: 11px; line-height: 15px; color: var(--st-ink-muted); margin-top: 1px; }
+.menu__item[aria-checked="true"] { color: var(--st-ink); font-weight: 600; }
+
+/* ---- tool activity blocks (web search / web fetch) ---- */
+.tool-collapse summary { display: flex; align-items: center; gap: 6px; }
+.tool-body { display: flex; flex-direction: column; gap: 8px; }
+.tool-res a { color: var(--st-accent); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.tool-res a:hover { text-decoration: underline; }
+.tool-res__snippet { color: var(--st-ink-muted); font-size: var(--st-fs-sm); line-height: 1.45; margin-top: 2px; }
+/* consecutive tool calls collapse into one slim strip; inner rows stay expandable */
+.tool-group > summary { color: var(--st-ink-muted); font-size: var(--st-fs-sm); }
+.tool-group-body { gap: 2px; padding: 4px 0; }
+.tool-group-body .tool-collapse { margin: 0; }
+.tool-group-body .tool-collapse summary { padding: 5px 2px; font-size: var(--st-fs-sm); color: var(--st-ink-muted); }
+.tool-group-body .tool-body { padding: 4px 2px 8px; }
+
+/* ---- voice input ---- */
+#btnVoice.listening { color: #fff; background: var(--st-accent, #d97757); border-color: transparent; animation: voicePulse 1.3s ease-in-out infinite; }
+@keyframes voicePulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--st-accent, #d97757) 45%, transparent); }
+  50% { box-shadow: 0 0 0 7px transparent; }
+}
+.toast {
+  position: fixed; left: 50%; bottom: 110px; transform: translateX(-50%) translateY(10px);
+  background: rgba(28, 28, 30, 0.94); color: #fff; padding: 9px 15px; border-radius: 10px;
+  font-size: 13px; line-height: 1.45; max-width: min(86vw, 420px); text-align: center;
+  opacity: 0; pointer-events: none; transition: opacity 0.18s ease, transform 0.18s ease; z-index: 1000;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+#qrTlsWrap { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
+#qrTlsWrap[hidden] { display: none; }
+
+/* ---- tablet-landscape density (900-1279px) ----
+   Vertical space is scarce in landscape. host.css reserves 196px of
+   clearance for the overlay composer while the composer only measures
+   ~130px, leaving a dead band above it; the transcript rhythm
+   (22px block gaps, 1.62 line-height) wastes further lines. Tighten
+   both so more answer lines stay readable on screen. */
+@media (min-width: 900px) and (max-width: 1279px) {
+  /* Clearance must match the overlay composer's real height (~130px) or a
+     dead band stays above it; 196px (host default) wasted ~70px. */
+  :root { --st-composer-clearance: 132px; }
+  /* CJK needs generous leading; 1.5 read as a solid wall of text. */
+  .chat__inner { gap: 16px; padding: 18px 24px 10px; }
+  .st-bubble { line-height: 1.7; }
+  .st-msg--user .st-bubble { line-height: 1.7; }
+  .st-bubble p { margin: 0 0 10px; }
+  .st-bubble ul, .st-bubble ol { margin: 6px 0; }
+  .composer { padding: 8px 20px 10px; }
+}
+
+/* ---------- image lightbox ---------- */
+/* Chat images (markdown + uploads) open full-screen on tap; a second tap
+   toggles natural size for panning big diagrams. */
+#lightbox {
+  position: fixed; inset: 0; z-index: 95;
+  background: rgba(8, 10, 12, .93);
+  display: flex; align-items: center; justify-content: center;
+  overflow: auto; -webkit-overflow-scrolling: touch;
+}
+#lightbox img { max-width: 100%; max-height: 100%; cursor: zoom-in; }
+#lightbox.zoom { align-items: flex-start; justify-content: flex-start; }
+#lightbox.zoom img { max-width: none; max-height: none; margin: 24px; cursor: zoom-out; }
+.st-bubble img, .msg-images img { cursor: zoom-in; }

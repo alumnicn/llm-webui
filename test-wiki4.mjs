@@ -1,0 +1,14 @@
+process.env.WEBUI_NO_LISTEN = '1';
+const m = await import('./server.mjs');
+const q = '人皮客栈 旅游业 捷克 斯洛伐克 影响';
+const tokens = m.queryTokens(q);
+console.log('tokens:', tokens.join(', '));
+console.log('\n--- wikiSearchBest raw ---');
+const wiki = await m.wikiSearchBest(q);
+console.log('count:', wiki.length);
+wiki.forEach((r, i) => console.log(`  ${i + 1}. [${r.source}] ${r.title}\n     ${r.url}\n     ${r.snippet.slice(0, 90)}`));
+console.log('\n--- after keepRelevant ---');
+const kept = m.keepRelevant(wiki, tokens);
+console.log('count:', kept.length);
+kept.forEach((r, i) => console.log(`  ${i + 1}. ${r.title} (score=${m.relevanceScore(r, tokens)})`));
+process.exit(0);

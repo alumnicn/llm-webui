@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f9fafb">
+<title>Strata</title>
+<link rel="icon" href="host/brand/strata-mark-light.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Strata">
+<script>
+  // Paint the saved appearance before CSS, like the desktop app does.
+  try {
+    const saved = JSON.parse(localStorage.getItem('strata-chat') || '{}');
+    const dark = saved.theme === 'dark' || (saved.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    document.querySelector('meta[name="theme-color"]').content = dark ? '#0e1113' : '#f9fafb';
+  } catch { document.documentElement.dataset.theme = 'light'; }
+</script>
+<link rel="stylesheet" href="host/host.css">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+</head>
+<body>
+
+<div class="app">
+  <aside class="nav" id="convDrawer" data-open="false" aria-label="会话列表">
+    <div class="nav__top">
+      <span class="nav__brand">
+        <span class="brand brand--lockup" style="width:132px;height:36px"><img class="brand__img brand-theme-img" src="host/brand/strata-lockup-light.svg" alt="Strata"></span>
+      </span>
+      <button class="st-btn" id="btnConvClose" aria-label="关闭会话列表">
+        <svg class="st-icon"><use href="host/icons/sprite.svg#i-x" xlink:href="host/icons/sprite.svg#i-x"/></svg>关闭
+      </button>
+    </div>
+    <div class="nav-new">
+      <button class="st-btn st-btn--primary st-btn--block" id="btnNew">
+        <svg class="st-icon"><use href="host/icons/sprite.svg#i-new-chat" xlink:href="host/icons/sprite.svg#i-new-chat"/></svg>新对话
+      </button>
+    </div>
+    <nav class="nav__scroll" id="convList"></nav>
+    <div class="nav__foot" id="backendFoot"></div>
+  </aside>
+
+  <div class="main">
+    <header class="st-header">
+      <button class="st-btn st-btn--icon nav-toggle" id="btnMenu" aria-label="会话列表">
+        <svg class="st-icon"><use href="host/icons/sprite.svg#i-panel" xlink:href="host/icons/sprite.svg#i-panel"/></svg>
+      </button>
+      <span class="brand brand--lockup" style="width:132px;height:36px"><img class="brand__img brand-theme-img" src="host/brand/strata-lockup-light.svg" alt="Strata"></span>
+      <span class="st-header__spacer"></span>
+      <button class="st-btn st-btn--icon" id="btnNewMobile" aria-label="新对话" title="新对话">
+        <svg class="st-icon"><use href="host/icons/sprite.svg#i-new-chat" xlink:href="host/icons/sprite.svg#i-new-chat"/></svg>
+      </button>
+      <button class="st-btn st-btn--icon" id="btnTheme" aria-label="切换主题" title="切换主题">
+        <svg class="st-icon" id="icoMoon"><use href="host/icons/sprite.svg#i-moon" xlink:href="host/icons/sprite.svg#i-moon"/></svg>
+        <svg class="st-icon" id="icoSun" hidden><use href="host/icons/sprite.svg#i-sun" xlink:href="host/icons/sprite.svg#i-sun"/></svg>
+      </button>
+      <button class="st-btn st-btn--icon" id="btnInstall" aria-label="安装到主屏幕" title="安装到主屏幕" hidden>
+        <svg class="st-icon"><use href="host/icons/sprite.svg#i-download" xlink:href="host/icons/sprite.svg#i-download"/></svg>
+      </button>
+      <button class="st-btn st-btn--icon" id="btnQr" aria-label="手机访问" title="手机访问">
+        <svg class="st-icon"><use href="host/icons/sprite.svg#i-link" xlink:href="host/icons/sprite.svg#i-link"/></svg>
+      </button>
+      <button class="st-btn st-btn--icon" id="btnSettings" aria-label="模型设置" title="模型设置">
+        <svg class="st-icon"><use href="host/icons/sprite.svg#i-settings" xlink:href="host/icons/sprite.svg#i-settings"/></svg>
+      </button>
+    </header>
+
+    <div class="modelrow">
+      <div class="modelchip">
+        <span class="modelchip__dot" aria-hidden="true"></span>
+        <select id="modelSel" aria-label="模型"></select>
+        <svg class="st-icon st-icon--sm modelchip__chev" aria-hidden="true"><use href="host/icons/sprite.svg#i-chevron" xlink:href="host/icons/sprite.svg#i-chevron"/></svg>
+      </div>
+      <button class="header-context-meter" id="ctxPill" title="上下文用量 / 模型上下文窗口">0 / —</button>
+      <span class="modelrow__spacer"></span>
+      <button class="st-btn st-btn--icon" id="btnMore" aria-label="设置" title="设置">
+        <svg class="st-icon"><use href="host/icons/sprite.svg#i-ellipsis" xlink:href="host/icons/sprite.svg#i-ellipsis"/></svg>
+      </button>
+    </div>
+
+    <div class="main__body" id="chatScroll">
+      <div class="chat__inner" id="chat"></div>
+    </div>
+
+    <div class="scroll-fabs">
+      <button class="scroll-fab" id="btnTop" aria-label="回到顶部" hidden>
+        <svg class="st-icon"><use href="host/icons/sprite.svg#i-arrow-up" xlink:href="host/icons/sprite.svg#i-arrow-up"/></svg>
+      </button>
+      <button class="scroll-fab" id="btnBottom" aria-label="回到底部" hidden>
+        <svg class="st-icon scroll-fab__down"><use href="host/icons/sprite.svg#i-arrow-up" xlink:href="host/icons/sprite.svg#i-arrow-up"/></svg>
+      </button>
+    </div>
+
+    <div class="composer">
+      <form class="st-composer" id="composerForm">
+        <div class="attachments" id="attachBar" hidden></div>
+        <textarea id="input" rows="2" placeholder="向 Strata 发消息…" aria-label="消息"></textarea>
+        <div class="st-composer__bar">
+          <button type="button" class="composer-add" id="btnAttach" aria-label="附加图片" title="附加图片">
+            <svg class="st-icon"><use href="host/icons/sprite.svg#i-plus" xlink:href="host/icons/sprite.svg#i-plus"/></svg>
+          </button>
+          <input type="file" id="fileInput" accept="image/*" multiple hidden>
+          <button type="button" class="composer-choice" id="btnEffort" aria-haspopup="menu" aria-expanded="false" title="Reasoning effort">
+            <svg class="st-icon" aria-hidden="true"><use href="host/icons/sprite.svg#i-thinking" xlink:href="host/icons/sprite.svg#i-thinking"/></svg><span id="effortLabel">High</span><svg class="st-icon st-icon--sm st-chev" aria-hidden="true"><use href="host/icons/sprite.svg#i-chevron" xlink:href="host/icons/sprite.svg#i-chevron"/></svg>
+          </button>
+          <button type="button" class="composer-choice" id="btnMode" aria-haspopup="menu" aria-expanded="false" title="Mode">
+            <svg class="st-icon" aria-hidden="true"><use id="modeIconUse" href="host/icons/sprite.svg#i-bolt"/></svg><span id="modeLabel">Auto</span><svg class="st-icon st-icon--sm st-chev" aria-hidden="true"><use href="host/icons/sprite.svg#i-chevron" xlink:href="host/icons/sprite.svg#i-chevron"/></svg>
+          </button>
+          <span class="spacer"></span>
+          <button type="button" class="composer-mic" id="btnVoice" aria-label="语音输入" aria-pressed="false" title="语音输入" hidden>
+            <svg class="st-icon"><use href="host/icons/sprite.svg#i-mic" xlink:href="host/icons/sprite.svg#i-mic"/></svg>
+          </button>
+          <button type="button" class="composer-stop" id="btnStop" hidden aria-label="停止" title="停止">
+            <svg class="st-icon"><use href="host/icons/sprite.svg#i-stop" xlink:href="host/icons/sprite.svg#i-stop"/></svg>
+          </button>
+          <button type="submit" class="composer-send" id="btnSend" aria-label="发送" title="发送" disabled>
+            <svg class="st-icon"><use href="host/icons/sprite.svg#i-arrow-up" xlink:href="host/icons/sprite.svg#i-arrow-up"/></svg>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+
+<aside class="st-drawer" id="settingsDrawer" data-open="false" aria-label="模型设置">
+  <div class="st-drawer__head">
+    <strong>模型设置</strong>
+    <button class="st-btn st-btn--icon" id="btnSettingsClose" aria-label="关闭设置">
+      <svg class="st-icon"><use href="host/icons/sprite.svg#i-x" xlink:href="host/icons/sprite.svg#i-x"/></svg>
+    </button>
+  </div>
+  <div class="st-drawer__body">
+    <div class="st-field">
+      <div class="st-label"><span>Temperature</span><output id="tempOut">0.70</output></div>
+      <input type="range" class="st-slider" id="tempSlider" min="0" max="2" step="0.05" value="0.7">
+    </div>
+    <div class="st-field">
+      <div class="st-label"><span>最大生成 tokens</span><output>0 = 不限</output></div>
+      <input type="number" class="st-input" id="maxTokens" min="0" max="131072" step="256" value="0">
+    </div>
+    <div class="st-field">
+      <div class="st-label"><span>系统提示词</span></div>
+      <textarea class="st-input st-textarea" id="sysPrompt" rows="4" placeholder="可选。作为 system 消息随请求发送。"></textarea>
+    </div>
+    <p class="muted small">设置保存在本机浏览器，对本机所有对话生效。</p>
+  </div>
+</aside>
+
+<div class="modal" id="qrModal" hidden>
+  <div class="st-card qr-card">
+    <h2 style="margin:0;font-size:var(--st-fs-lg)">手机访问</h2>
+    <img id="qrImg" class="qr-img" alt="二维码" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">
+    <code class="qr-url" id="qrUrl"></code>
+    <div id="qrTlsWrap" hidden>
+      <p class="muted small" style="margin:10px 0 6px">语音输入需 https（自签证书，首次打开点"继续访问"）：</p>
+      <img id="qrImgTls" class="qr-img" alt="https 二维码" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">
+      <code class="qr-url" id="qrUrlTls"></code>
+    </div>
+    <button class="st-btn st-btn--secondary" id="btnQrClose">关闭</button>
+  </div>
+</div>
+
+<script>
+  // PWA: register the offline service worker (needs a secure context:
+  // localhost or https; on plain http it silently no-ops).
+  if ('serviceWorker' in navigator) {
+    addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  }
+</script>
+<div id="lightbox" hidden><img alt="放大查看"></div>
+<script src="vendor/katex/katex.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

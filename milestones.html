@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>llm-webui 开发里程碑时间线</title>
+<style>
+  :root{
+    --bg:#0e1113; --panel:#161b1f; --line:#2a3138; --txt:#e6e9ec;
+    --dim:#9aa4ad; --acc:#4da3ff; --warm:#ffb454; --ok:#5bd08a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+    font:15px/1.65 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;}
+  header{padding:28px 20px 10px;max-width:760px;margin:0 auto}
+  header h1{margin:0 0 6px;font-size:20px;letter-spacing:.5px}
+  header p{margin:0;color:var(--dim);font-size:13px}
+  .timeline{max-width:760px;margin:0 auto;padding:24px 20px 60px;position:relative}
+  .timeline::before{content:"";position:absolute;left:39px;top:30px;bottom:70px;
+    width:2px;background:var(--line)}
+  .node{position:relative;padding:0 0 26px 62px}
+  .node::before{content:"";position:absolute;left:32px;top:6px;width:16px;height:16px;
+    border-radius:50%;background:var(--bg);border:3px solid var(--acc);z-index:1}
+  .node.warm::before{border-color:var(--warm)}
+  .node.ok::before{border-color:var(--ok)}
+  .date{display:inline-block;font-weight:700;font-size:14px;color:var(--acc);
+    background:rgba(77,163,255,.12);border:1px solid rgba(77,163,255,.35);
+    border-radius:999px;padding:2px 12px;margin-bottom:8px}
+  .node.warm .date{color:var(--warm);background:rgba(255,180,84,.1);border-color:rgba(255,180,84,.35)}
+  .node.ok .date{color:var(--ok);background:rgba(91,208,138,.1);border-color:rgba(91,208,138,.35)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:14px 16px}
+  .card h2{margin:0 0 8px;font-size:15px}
+  .card ul{margin:0;padding-left:18px}
+  .card li{margin:3px 0}
+  .card li b{color:#fff}
+  .chips{margin-top:8px}
+  .chip{display:inline-block;font-size:11px;color:var(--dim);border:1px solid var(--line);
+    border-radius:6px;padding:1px 7px;margin:2px 4px 0 0}
+  footer{max-width:760px;margin:0 auto;padding:0 20px 40px;color:var(--dim);font-size:12px}
+  @page{size:A4;margin:14mm}
+  html,body{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .node{break-inside:avoid}
+</style>
+</head>
+<body>
+<header>
+  <h1>llm-webui 开发里程碑时间线</h1>
+  <p>2026-12-15（旧会话初始记录）→ 2026-12-19 · 纵向排列 · 数据来源：HANDOFF.md</p>
+</header>
+
+<div class="timeline">
+
+  <div class="node">
+    <span class="date">2026-12-15</span>
+    <div class="card">
+      <h2>项目诞生：手机可用的 Strata Web UI（旧会话 s_9eb6i6szcwjz）</h2>
+      <ul>
+        <li><b>零依赖 Node 代理</b> server.mjs：流式对话、SSE 与桌面端共享状态库同步</li>
+        <li>图片上传（多模态）；本地语音识别 stt.py（faster-whisper，替代安卓连不上的云识别）</li>
+        <li>服务端 agent 工具循环：web_search / web_fetch；HTTPS 18443 + 双二维码</li>
+        <li><b>看门狗同日加</b>：8 秒检查，引擎就绪自动拉起、崩溃自动重启</li>
+        <li>核心修复期：forceFinal 收尾接线、上下文压缩 fitToContext（三级）、输入框对齐桌面版</li>
+      </ul>
+      <div class="chips"><span class="chip">server.mjs</span><span class="chip">stt.py</span><span class="chip">watchdog</span><span class="chip">HTTPS</span></div>
+    </div>
+  </div>
+
+  <div class="node warm">
+    <span class="date">2026-12-16</span>
+    <div class="card">
+      <h2>搜索与语言质量改造</h2>
+      <ul>
+        <li><b>无密钥搜索改造</b>：维基百科全文 API 并行源 + 相关性打分（标题 3× 正文），垃圾结果过滤</li>
+        <li>API 搜索多提供商：exa / tavily / brave…，配置热切换；实测 exa 最佳、tavily 真免费</li>
+        <li><b>语言漂移修复</b>：纯中文输出 + 全角标点 + 地名中文化，对全部请求生效</li>
+        <li>过度搜索治理：TOOL_CALL_BUDGET=12 硬预算、原始 XML 泄漏防漏屏</li>
+      </ul>
+      <div class="chips"><span class="chip">web_search</span><span class="chip">wikipedia</span><span class="chip">LANGUAGE_HINT</span></div>
+    </div>
+  </div>
+
+  <div class="node">
+    <span class="date">2026-12-18</span>
+    <div class="card">
+      <h2>渲染加固 + 移动体验日（一天密集迭代）</h2>
+      <ul>
+        <li><b>渲染层加固</b>：md() 毒样本防御 + test-render.mjs 回归（26→28 用例）</li>
+        <li><b>大会话虚拟化</b>：8.8MB/108 条会话分批渲染 + 滚动锚定，桌面/手机双路径验证</li>
+        <li><b>PWA</b>：manifest + service worker 离线壳 + 三图标（手写 PNG 编码器生成）</li>
+        <li>HEIC 上传修复（ffmpeg 转码）；KaTeX 公式渲染；移动端浏览漂移三层修复（rAF 合并/意图贴底/ResizeObserver）</li>
+        <li>Tailscale 外网访问 + 证书自愈；华为平板横屏适配；会话抽屉易用性</li>
+      </ul>
+      <div class="chips"><span class="chip">sw.js</span><span class="chip">KaTeX</span><span class="chip">虚拟化</span><span class="chip">Tailscale</span></div>
+    </div>
+  </div>
+
+  <div class="node ok">
+    <span class="date">2026-12-19</span>
+    <div class="card">
+      <h2>桌面端互通 + 自愈收尾</h2>
+      <ul>
+        <li><b>双端图片互通</b>：server.mjs ensurePhotos() 镜像登记 + 桌面 bundle 七锚点补丁</li>
+        <li>桌面端升级两轮复打（v1.0.81 / v0.1.84）；<b>回滚脚本</b> desktop-rollback.ps1 + <b>一键重启</b> strata-restart.ps1</li>
+        <li>坐实"卡连接本地引擎"与补丁无关（原版同样卡）→ 最终态：桌面端纯 stock、补丁待命</li>
+        <li><b>保活三件套</b>：看门狗单实例互斥 + try/catch；计划任务兜底；vbs/wscript 静默启动</li>
+        <li><b>git 仓库建立</b>（首提交 06a4823）；兜底周期放宽 5 分钟；待办 backlog 入档（PWA 完善/自动补丁/冒烟合并）</li>
+      </ul>
+      <div class="chips"><span class="chip">git</span><span class="chip">watchdog</span><span class="chip">rollback</span><span class="chip">stock</span></div>
+    </div>
+  </div>
+
+  <div class="node">
+    <span class="date">将来</span>
+    <div class="card">
+      <h2>已入档待办（用户明确推迟）</h2>
+      <ul>
+        <li>PWA 完善：断网消息排队、安装提示、更新提示、缓存补漏</li>
+        <li>桌面端自动补丁（保守版：只改 index.html 引用行 + 开关 + 日志）</li>
+        <li>test-*.mjs 合并冒烟入口；会话管理/鉴权（更早推迟项）</li>
+      </ul>
+      <div class="chips"><span class="chip">backlog</span></div>
+    </div>
+  </div>
+
+</div>
+
+<footer>llm-webui · 零依赖 · 能自愈 · 手机优先 —— 里程碑页由 HANDOFF.md 记录整理生成</footer>
+</body>
+</html>
