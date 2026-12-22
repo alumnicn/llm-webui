@@ -24,6 +24,19 @@ let aborter = null;
 let sending = false;
 let serverMeta = { ips: [], port: location.port || 80, tlsPort: 0 };
 
+// Export mode: the server's headless Chrome loads ?export=<chatId> and
+// rasterizes just that conversation as a long image / PDF (exportCapture in
+// server.mjs). Light theme, no app chrome, every message expanded; the page
+// sets window.__EXPORT_READY__ once it has settled.
+const EXPORT_ID = new URLSearchParams(location.search).get("export") || "";
+// Optional &msg=<index>: rasterize a single assistant answer instead of the
+// whole conversation (per-answer share from the message footer).
+const EXPORT_MSG = new URLSearchParams(location.search).get("msg");
+if (EXPORT_ID) {
+  document.body.classList.add("export-mode");
+  data.theme = "light";
+}
+
 // ---------------- theme ----------------
 function applyTheme() {
   const dark = data.theme === "dark";
@@ -218,8 +231,11 @@ async function openChat(id, keepScroll) {
   renderConvList();
   // Live-sync refetch while reading mid-chat keeps the reading position
   // (renderChat restores it); a fresh open, or a refetch while the user was
-  // already at the bottom, pins to the newest message instead.
-  renderChat({ toBottom: !keepScroll || prevGap == null || prevGap <= 80 });
+  // already at the bottom, pins to the newest message instead. During an
+  // active gesture (userNavAt) even a near-bottom refetch keeps the position:
+  // a rebuild landing mid-drag would otherwise rubber-band the view back.
+  const navFresh = keepScroll && Date.now() - userNavAt < 1500;
+  renderChat({ toBottom: !keepScroll || prevGap == null || (!navFresh && prevGap <= 80) });
   updateCtx();
 }
 
@@ -349,6 +365,29 @@ function inline(s) {
   });
   return s;
 }
+// Trailing "references" heading line (参考来源：/References: etc.), optionally
+// with a bullet/number prefix. Function declaration (hoisted) so it stays
+// available even if top-level init aborts earlier in the stub environment.
+function refHeadTest(line) {
+  return /^\s*(?:[-*]\s*|\d+[.)]\s*)?(?:参考来源|参考资料|参考文献|引用来源|资料来源|来源|参考链接|References|Sources)\s*[:：]?\s*$/i.test(line);
+}
+// Parse one reference line: strip bullet/number, pull the URL out, and use the
+// text before the URL (site/title label) as the anchor text so the raw URL
+// never appears; URL-only lines fall back to the hostname.
+function refParse(line) {
+  const s = line.replace(/^\s*(?:[-*]\s*|\d+[.)]\s*)+/, "").trim();
+  const mdLink = s.match(/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/);
+  const urlM = s.match(/https?:\/\/[^\s<>"')\]}，。、；：！？】」』]+/);
+  if (mdLink) {
+    return { url: mdLink[2], label: mdLink[1], rest: s.slice(mdLink[0].length).replace(/^[\s:：]+/, "") };
+  }
+  if (urlM) {
+    const pre = s.slice(0, urlM.index).replace(/[\s:：\-–—]+$/, "").trim();
+    const host = urlM[0].replace(/^https?:\/\//, "").split("/")[0].replace(/^www\./, "");
+    return { url: urlM[0].replace(/[.,;:!?]+$/, ""), label: pre || host, rest: "" };
+  }
+  return { url: "", label: s, rest: "" };
+}
 function svgBlock(inner) {
   const s = inner
     .replace(/<script[\s\S]*?<\/script>/gi, "")
@@ -360,7 +399,7 @@ function svgBlock(inner) {
 function md(src) {
   // Input hardening: null-safe, and literal NUL bytes become U+FFFD so they
   // can never collide with the \0C0\0 sentinels used to re-inject code/svg/img.
-  src = String(src == null ? "" : src).replace(/\u0000/g, "\uFFFD");
+  src = String(src == null ? "" : src).replace(/\u0000/g, "\uFFFD").replace(/\r\n?/g, "\n");
   const codes = [];
   const svgs = [];
   const imgs = [];
@@ -376,6 +415,22 @@ function md(src) {
   // snippet are parsed as real elements.
   const pushCode = c => { codes.push(`<pre><code>${esc(c.replace(/\n$/, ""))}</code></pre>`); return NULCH + "C" + (codes.length - 1) + NULCH; };
   const pushSvg = s => { svgs.push(svgBlock(s)); return NULCH + "S" + (svgs.length - 1) + NULCH; };
+  // A ```html fence holding a full document renders as an inline page preview
+  // (same card the write-tool previews use) with a collapsed source view: on a
+  // phone a pasted file path is unreachable and a raw code wall is the worst
+  // way to deliver a finished page (2026-12-22).
+  const pushHtmlDoc = c => {
+    const e = esc(c.replace(/\n$/, ""));
+    const card = `<div class="html-prev"><div class="html-prev__bar"><span class="html-prev__name muted">页面预览</span>` +
+      // With a saved message id the button opens the server viewer (toolbar with
+      // "保存为长图", same as write-tool pages); mid-stream, before the answer is
+      // saved, fall back to writing the document into a blank tab.
+      `<button type="button" class="html-prev__btn" onclick='var n=this.closest(".st-msg");var mid=n&&n.getAttribute("data-mid");if(mid){window.open("/view.html?id="+encodeURIComponent(curId)+"&m="+encodeURIComponent(mid),"_blank");}else{var w=window.open("","_blank");if(w){w.document.open();w.document.write(this.closest(".html-prev").querySelector("iframe").srcdoc);w.document.close();}}'>新标签打开</button></div>` +
+      `<iframe class="html-prev__frame" sandbox="allow-scripts allow-popups allow-modals" srcdoc="${e.replace(/"/g, "&quot;")}"></iframe>` +
+      `<details class="st-collapse"><summary>查看源代码</summary><div class="st-collapse__body"><pre><code>${e}</code></pre></div></details></div>`;
+    codes.push(card);
+    return NULCH + "C" + (codes.length - 1) + NULCH;
+  };
   // Math is extracted before escaping so KaTeX receives raw TeX. Display:
   // $$...$$ or \[...\]; inline: $...$ with tight (space-free) ends so currency
   // like "$5 and $10" is not mistaken for math. Missing katex falls back to
@@ -384,7 +439,9 @@ function md(src) {
   // ```svg / ```xml fences with real markup render as images; other fences stay code
   let src2 = src.replace(/```(svg|xml)\n([\s\S]*?)```/gi,
     (_, lang, code) => (/<svg[\s>]/i.test(code) ? pushSvg(code) : pushCode(code)));
-  src2 = src2.replace(/```([\w+-]*)\n?([\s\S]*?)```/g, (_, lang, code) => pushCode(code));
+  src2 = src2.replace(/```([\w+-]*)\n?([\s\S]*?)```/g, (_, lang, code) =>
+    (/^html\d?$/i.test(lang || "") && /^\s*<(?:!doctype\s+html|html[\s>])/i.test(code)
+      ? pushHtmlDoc(code) : pushCode(code)));
   // bare <svg>...</svg> in prose also renders — but only when the match STARTS
   // with a real svg open tag (`<svg>` / `<svg ` / `<svg/>`). Prose like
   // `<svg:foo>` or a quoted regex must stay text: otherwise the span gets
@@ -403,7 +460,15 @@ function md(src) {
   const splitCells = s => s.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, "|"));
   const out = [];
   let ul = false, ol = false;
+  let refsIn = false;
+  let bqIn = false, statSeen = false;
   const closeLists = () => { if (ul) { out.push("</ul>"); ul = false; } if (ol) { out.push("</ol>"); ol = false; } };
+  // Consecutive plain lines form one paragraph; soft line breaks inside it
+  // become <br> so model-authored logical lines (bold lead-ins, episode
+  // headings) stay on their own lines instead of being collapsed into a
+  // wall of text (mobile layout fix, 2026-12-21).
+  let para = [];
+  const flushPara = () => { if (para.length) { out.push(`<p>${para.join("<br>")}</p>`); para = []; } };
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i];
     // GFM table: pipe header line immediately followed by a delimiter line
@@ -414,7 +479,7 @@ function md(src) {
       const rows = [];
       let j = i + 2;
       while (j < lines.length && isRow(lines[j]) && !isDelim(lines[j])) { rows.push(splitCells(lines[j])); j++; }
-      closeLists();
+      closeLists(); flushPara();
       let html = '<div class="tblwrap"><table><thead><tr>';
       for (let k = 0; k < head.length; k++) { const a = aligns[k] ? ` style="text-align:${aligns[k]}"` : ""; html += `<th${a}>${inline(head[k])}</th>`; }
       html += "</tr></thead><tbody>";
@@ -429,27 +494,88 @@ function md(src) {
       continue;
     }
     const whole = raw.match(/^\s*\u0000C(\d+)\u0000\s*$/);
-    if (whole) { closeLists(); out.push(codes[+whole[1]]); continue; }
+    if (whole) { closeLists(); flushPara(); out.push(codes[+whole[1]]); continue; }
+    // Trailing reference section: render as a compact small-text hyperlink
+    // list; anchor text is the site/title label, never the raw URL.
+    if (refsIn) {
+      flushPara();
+      if (!raw.trim()) continue;
+      const ref = refParse(raw);
+      const refLike = ref.url || /^\s*(?:[-*]|\d+[.)])\s+/.test(raw) || /\[[^\]]+\]\(https?:\/\//.test(raw);
+      if (refLike) {
+        out.push(ref.url
+          ? `<div class="ref-item"><a href="${esc(ref.url)}" target="_blank" rel="noopener noreferrer">${inline(ref.label)}</a>${ref.rest ? " " + inline(ref.rest) : ""}</div>`
+          : `<div class="ref-item">${inline(ref.label)}</div>`);
+        continue;
+      }
+      refsIn = false;
+      out.push("</div>");
+    } else if (refHeadTest(raw)) {
+      closeLists(); flushPara();
+      refsIn = true;
+      const title = raw.replace(/^\s*(?:[-*]\s*|\d+[.)]\s*)+/, "").replace(/\s*[:：]\s*$/, "") || "参考来源";
+      out.push(`<div class="refs"><div class="refs__title">${esc(title)}</div>`);
+      continue;
+    }
+    // Blockquote data card (document style): a run of `>` lines becomes a
+    // rounded card; bare number lines render as the big stat, a 来源： line
+    // becomes the source chip, the line after a stat is the gray caption.
+    const bq = raw.match(/^\s*&gt;\s?(.*)$/);
+    if (bq) {
+      flushPara();
+      if (!bqIn) { closeLists(); out.push('<div class="doc-card">'); bqIn = true; statSeen = false; }
+      const t = bq[1].trim();
+      if (t) {
+        if (/^\d+(?:\.\d+)?%?$/.test(t)) { out.push(`<div class="stat-num">${esc(t)}</div>`); statSeen = true; }
+        else {
+          const src = t.match(/^来源[:：]\s*(.+)$/);
+          if (src) out.push(`<div class="src-chip">${inline(src[1])}</div>`);
+          else out.push(`<div${statSeen ? ' class="doc-card__caption"' : ''}>${inline(t)}</div>`);
+          statSeen = false;
+        }
+      }
+      continue;
+    }
+    if (bqIn) { out.push("</div>"); bqIn = false; }
     const line = inline(raw);
     const h = line.match(/^(#{1,4})\s+(.*)$/);
-    if (h) { closeLists(); out.push(`<h${h[1].length}>${h[2]}</h${h[1].length}>`); continue; }
-    if (/^\s*(-{3,}|\*{3,})\s*$/.test(raw)) { closeLists(); out.push("<hr>"); continue; }
+    if (h) { closeLists(); flushPara(); out.push(`<h${h[1].length}>${h[2]}</h${h[1].length}>`); continue; }
+    if (/^\s*(-{3,}|\*{3,})\s*$/.test(raw)) { closeLists(); flushPara(); out.push("<hr>"); continue; }
     const uli = line.match(/^\s*[-*]\s+(.*)$/);
-    if (uli) { if (ol) { out.push("</ol>"); ol = false; } if (!ul) { out.push("<ul>"); ul = true; } out.push(`<li>${uli[1]}</li>`); continue; }
+    if (uli) { flushPara(); if (ol) { out.push("</ol>"); ol = false; } if (!ul) { out.push("<ul>"); ul = true; } out.push(`<li>${uli[1]}</li>`); continue; }
     const oli = line.match(/^\s*(\d+)[.)]\s+(.*)$/);
-    if (oli) { if (ul) { out.push("</ul>"); ul = false; } if (!ol) { out.push("<ol>"); ol = true; } out.push(`<li>${oli[2]}</li>`); continue; }
+    if (oli) { flushPara(); if (ul) { out.push("</ul>"); ul = false; } if (!ol) { out.push("<ol>"); ol = true; } out.push(`<li>${oli[2]}</li>`); continue; }
     if (!raw.trim()) {
-      // loose list: blank lines between items must not break the list apart
+      // blank line ends the paragraph; loose lists keep their items together
       const nxt = lines[i + 1] || "";
+      flushPara();
       if (!/^\s*([-*]|\d+[.)])\s+/.test(nxt)) closeLists();
-      out.push("");
       continue;
     }
     closeLists();
-    out.push(line);
+    para.push(line);
   }
+  flushPara();
   closeLists();
-  return out.join("\n").replace(new RegExp(NULCH + "([CSIM])([0-9]+)" + NULCH, "g"), (_, k, n) => {
+  if (refsIn) out.push("</div>");
+  if (bqIn) out.push("</div>");
+  // Group runs of 2+ consecutive image-only lines into a horizontal photo
+  // strip (document-style layout reference); single images stay standalone.
+  const imgLine = new RegExp("^\\s*" + NULCH + "I\\d+" + NULCH + "\\s*$");
+  const merged = [];
+  let run = [];
+  const flush = () => {
+    if (!run.length) return;
+    merged.push(run.length >= 2 ? '<div class="imgrow">' + run.join("") + "</div>" : run[0]);
+    run = [];
+  };
+  for (const e of out) {
+    if (imgLine.test(e)) { run.push(e); continue; }
+    flush();
+    merged.push(e);
+  }
+  flush();
+  return merged.join("\n").replace(new RegExp(NULCH + "([CSIM])([0-9]+)" + NULCH, "g"), (_, k, n) => {
     if (k === "C") return codes[+n];
     if (k === "S") return svgs[+n];
     if (k === "M") return renderMath(maths[+n]);
@@ -623,7 +749,13 @@ function makeMsg(role, modelLabel, msg) {
   const parts = tm.textContent ? [tm, actions] : [actions];
   if (role === "assistant") {
     const name = el("span"); name.textContent = modelLabel || "";
-    actions.append(copy);
+    // Per-answer share: rasterize just this reply (long image / PDF) via the
+    // server export mode (?export=<id>&msg=<index>); index resolved on click.
+    const png = iconBtn("i-image", "分享为长图");
+    png.onclick = () => exportOpen("png", msg);
+    const pdf = iconBtn("i-file", "分享为 PDF");
+    pdf.onclick = () => exportOpen("pdf", msg);
+    actions.append(copy, png, pdf);
     meta.append(name, ...parts);
   } else {
     // User messages get the desktop-style footer too (time + copy + quote);
@@ -663,8 +795,67 @@ function toolLabel(t) {
     case "web_fetch": return "打开网页：" + (a.url || (t && t.url) || "");
     case "web_image": return "图片搜索：" + (q || a.alt || "");
     case "gen_image": return "本地生图：" + (a.prompt || "");
+    case "write": {
+      const fp = String(a.file_path || "");
+      const base = fp ? (fp.split(/[\\/]/).pop() || fp) : "";
+      return base ? "写入文件：" + base : "写入文件";
+    }
     default: return "工具调用：" + ((t && t.name) || "tool") + (q ? " " + q : "");
   }
+}
+// Engine `write` tool that produced an HTML file: the full document travels in
+// the saved tool args, so render it inline — phones cannot open the desktop-side
+// file path, and a collapsed "write" row hides the whole page today.
+function isHtmlWrite(t) {
+  const a = (t && t.args) || {};
+  return !!(t && t.name === "write" && /\.html?$/i.test(String(a.file_path || "")) &&
+    typeof a.content === "string" && a.content.trim().length > 0);
+}
+function htmlPreview(content, filePath) {
+  const wrap = el("div", "html-prev");
+  const bar = el("div", "html-prev__bar");
+  const name = el("span", "html-prev__name muted");
+  name.textContent = String(filePath || "").split(/[\\/]/).pop() || "页面";
+  const open = el("button", "html-prev__btn");
+  open.type = "button";
+  open.textContent = "新标签打开";
+  // The server-served view page carries the page plus a "save as long image"
+  // button (server-side raster), so a phone can capture the whole page.
+  open.onclick = () => {
+    const q = new URLSearchParams({ id: String(curId || ""), p: String(filePath || "") });
+    window.open("/view.html?" + q.toString(), "_blank");
+  };
+  bar.append(name, open);
+  const ifr = el("iframe", "html-prev__frame");
+  // Opaque origin: generated pages keep their scripts/charts but cannot touch
+  // the app DOM or storage. In export mode the frames are same-origin so the
+  // exporter can grow each one to its full content height.
+  ifr.setAttribute("sandbox", EXPORT_ID
+    ? "allow-scripts allow-popups allow-modals allow-same-origin"
+    : "allow-scripts allow-popups allow-modals");
+  if (EXPORT_ID) {
+    // No lazy loading: the raster needs every preview painted up front.
+    ifr.srcdoc = content;
+    ifr.addEventListener("load", () => {
+      try {
+        const h = ifr.contentDocument && ifr.contentDocument.documentElement.scrollHeight;
+        if (h) ifr.style.height = Math.min(h + 4, 30000) + "px";
+      } catch { }
+    });
+  } else if (typeof IntersectionObserver !== "undefined") {
+    // Lazy-load the page: a collapsed group can hold several previews and parsing
+    // them all up front janks the initial render; load on first visibility.
+    const io = new IntersectionObserver((entries) => {
+      for (const en of entries) {
+        if (en.isIntersecting) { ifr.srcdoc = content; io.disconnect(); break; }
+      }
+    });
+    io.observe(ifr);
+  } else {
+    ifr.srcdoc = content;
+  }
+  wrap.append(bar, ifr);
+  return wrap;
 }
 // Consecutive tool calls collapse into ONE slim strip (ChatGPT-style) instead of
 // stacking a full-width bar per call; individual calls stay expandable inside.
@@ -678,14 +869,28 @@ function toolGroupBlock(tools) {
   d.append(body);
   return d;
 }
+// The rendered page gets its own card BELOW the (collapsed) group: the group
+// stays a slim "N tools" strip instead of auto-expanding dozens of rows, while
+// the page remains visible without an extra tap.
+function htmlPreviewStrip(tools) {
+  const done = tools.filter((t) => isHtmlWrite(t) && t.state === "done" && !t.error);
+  if (!done.length) return null;
+  const wrap = el("div", "html-strip");
+  for (const t of done) wrap.append(htmlPreview(t.args.content, t.args.file_path));
+  return wrap;
+}
 function toolBlock(t) {
   const d = el("details", "st-collapse tool-collapse");
   d.innerHTML = `<summary>${SEARCH_ICON}${esc(toolLabel(t))}${CHEV}</summary>`;
   const body = el("div", "st-collapse__body tool-body");
+  const prev = isHtmlWrite(t) && t.state === "done" && !t.error ? htmlPreview(t.args.content, t.args.file_path) : null;
   if (t.state === "running") {
     body.innerHTML = '<span class="muted">正在查询…</span>';
   } else if (t.error) {
     body.innerHTML = '<span class="muted">查询失败：' + esc(t.text || "网络不可用") + "</span>";
+  } else if (prev) {
+    body.append(prev);
+    d.open = true; // show the page right away, no extra tap
   } else if (Array.isArray(t.results) && t.results.length) {
     // Some saved results carry url+snippet but no title; fall back to the url.
     body.innerHTML = t.results.map(r =>
@@ -722,10 +927,16 @@ let renderedFor = null;  // id of the session those messages belong to
 
 function msgNode(msg) {
   const { m, b } = makeMsg(msg.role, msg.model || "", msg);
+  if (msg && msg.id) m.dataset.mid = msg.id; // lets inline previews link to /view.html?id=&m=
   if (msg.role === "user" && msg.images) renderImages(b, msg.images);
   if (msg.role === "assistant" && msg.reasoning) m.insertBefore(thinkingBlock(msg.reasoning), b);
   if (msg.role === "assistant" && Array.isArray(msg.tools) && msg.tools.length) {
-    m.insertBefore(toolGroupBlock(msg.tools), b);
+    const g = toolGroupBlock(msg.tools);
+    m.insertBefore(g, b);
+    if (msg.tools.length > 1) {
+      const strip = htmlPreviewStrip(msg.tools);
+      if (strip) g.after(strip);
+    }
   }
   const text = msgText(msg.content);
   if (text) b.innerHTML = md(text);
@@ -773,17 +984,41 @@ function renderChat(opts) {
   chatEl.innerHTML = "";
   renderChips();
   const c = session;
+  if (EXPORT_ID && c) {
+    // Shareable header: title + date, the only chrome an export keeps.
+    const head = el("div", "export-head");
+    const t = String(c.title || (chatList.find(x => x.id === c.id) || {}).title || "Strata 对话");
+    head.innerHTML = `<h1>${esc(t)}</h1><p class="muted">${esc(new Date().toLocaleDateString("zh-CN"))} · Strata</p>`;
+    chatEl.append(head);
+  }
+  // Single-answer share (?export=<id>&msg=<index>): rasterize just that one
+  // reply (with its tool group / preview strip) instead of the whole chat.
+  if (EXPORT_ID && c && EXPORT_MSG != null) {
+    const idx = Number(EXPORT_MSG);
+    if (idx >= 0 && idx < c.messages.length) {
+      chatEl.append(msgNode(c.messages[idx]));
+      renderedCount = 1;
+      renderedFor = c.id || null;
+      markExportReady();
+      return;
+    }
+  }
   if (!c || !c.messages.length) {
     chatEl.append(el("div", null, EMPTY_HTML));
     renderedCount = 0;
     renderedFor = c && c.id ? c.id : null;
+    if (EXPORT_ID) markExportReady();
     return;
   }
   // Key on the chat id, not object identity: a live-sync refetch (openChat)
   // swaps the session object, and loaded batches should survive that.
   const cid = c.id || null;
   if (renderedFor !== cid) { renderedFor = cid; renderedCount = 0; }
-  renderedCount = Math.min(c.messages.length, Math.max(renderedCount, RENDER_BATCH));
+  // Export rasterizes the WHOLE conversation: no virtualization, no "load
+  // older" bar — every message must be in the DOM.
+  renderedCount = EXPORT_ID
+    ? c.messages.length
+    : Math.min(c.messages.length, Math.max(renderedCount, RENDER_BATCH));
   const from = c.messages.length - renderedCount;
   if (from > 0) {
     const bar = el("button", "load-older");
@@ -800,6 +1035,33 @@ function renderChat(opts) {
     if (innerScrolling()) chatScroll.scrollTop = top;
     else window.scrollTo(0, top);
   }
+  if (EXPORT_ID) markExportReady();
+}
+
+// Export handshake: the server's headless Chrome polls
+// window.__EXPORT_READY__ before rasterizing. Set it once fonts, images and
+// embedded preview frames have all settled, so the raster is complete.
+function markExportReady() {
+  const tasks = [];
+  if (document.fonts && document.fonts.ready) tasks.push(document.fonts.ready.catch(() => { }));
+  for (const ifr of chatEl.querySelectorAll("iframe")) {
+    tasks.push(new Promise(res => {
+      if (ifr.contentDocument && ifr.contentDocument.readyState === "complete") return res();
+      ifr.addEventListener("load", res, { once: true });
+      setTimeout(res, 12000);
+    }));
+  }
+  for (const img of chatEl.querySelectorAll("img")) {
+    if (img.complete) continue;
+    tasks.push(new Promise(res => {
+      img.addEventListener("load", res, { once: true });
+      img.addEventListener("error", res, { once: true });
+      setTimeout(res, 12000);
+    }));
+  }
+  Promise.all(tasks).then(() => setTimeout(() => {
+    requestAnimationFrame(() => { window.__EXPORT_READY__ = true; });
+  }, 400));
 }
 
 // ---------------- attachments ----------------
@@ -1069,7 +1331,7 @@ async function send() {
   renderConvList();
   // Pressing send is intent to watch the answer: re-arm stick-to-bottom so
   // streaming follows the fresh output even if the user read mid-chat before.
-  followBottom = true; upAccum = 0;
+  followBottom = true; upAccum = 0; userNavAt = 0;
   renderChat();
   await saveSession(c);
 
@@ -1107,11 +1369,15 @@ async function send() {
   // block. Entries are stored on the saved message so replays and the desktop
   // app keep the same record.
   const toolCalls = [];
-  let groupWrap = null;
+  let groupWrap = null, prevWrap = null;
   const refreshToolGroup = () => {
     const g = toolGroupBlock(toolCalls);
     if (groupWrap) groupWrap.replaceWith(g); else m.insertBefore(g, b);
     groupWrap = g;
+    const p = toolCalls.length > 1 ? htmlPreviewStrip(toolCalls) : null;
+    if (p) { if (prevWrap) prevWrap.replaceWith(p); else g.after(p); }
+    else if (prevWrap) prevWrap.remove();
+    prevWrap = p;
   };
   const onToolEvent = (t) => {
     let e = t.id ? toolCalls.find(x => x.id === t.id) : null;
@@ -1191,6 +1457,10 @@ async function send() {
   setSending(false); aborter = null;
   b.classList.remove("cursor");
   if (errText) b.append(el("div", "err-line", "⚠️ " + esc(errText)));
+  // Persist the failure into the stored message. An empty bubble leaves no clue
+  // after a reload and gives the model nothing to react to on the next turn, so
+  // when nothing was produced, save the error text in its place.
+  if (!content && errText) content = "⚠️ " + errText;
   // Store the reply in the desktop app's shape so both sides show the same stats.
   const inTok = usage && usage.prompt_tokens != null ? usage.prompt_tokens : null;
   const outTok = usage && usage.completion_tokens != null ? usage.completion_tokens : null;
@@ -1249,8 +1519,15 @@ function scrollBottomNow() {
 // expanding, lazily loaded history — grows the scroll height after a pin,
 // stranding a following view mid-conversation ("drift"). Re-pin whenever the
 // content box resizes while follow is armed; a disarmed view is left alone.
+// userNavAt: while the user is actively scrolling/dragging (phones scroll the
+// whole document, and a re-pin landing mid-gesture rubber-bands against the
+// finger until the view feels frozen at the bottom), defer the re-pin instead
+// of fighting the gesture.
+let userNavAt = 0;
 if (typeof ResizeObserver !== "undefined") {
-  new ResizeObserver(() => { if (followBottom) scrollBottomNow(); }).observe(chatEl);
+  new ResizeObserver(() => {
+    if (followBottom && Date.now() - userNavAt > 1200) scrollBottomNow();
+  }).observe(chatEl);
 }
 
 // ---------------- scroll fabs (top / bottom) + stick-to-bottom ----------------
@@ -1263,6 +1540,7 @@ if (typeof ResizeObserver !== "undefined") {
 const btnTop = $("btnTop");
 const btnBottom = $("btnBottom");
 let followBottom = true;
+if (EXPORT_ID) followBottom = false;
 let lastScrollTop = 0;
 let upAccum = 0;
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -1278,7 +1556,7 @@ function updateFabs() {
   if (gapBottom < 90) { followBottom = true; upAccum = 0; }
   else {
     const dy = lastScrollTop - i.top; // >0: moved up, i.e. reading backwards
-    if (dy > 4) upAccum += dy;
+    if (dy > 4) { upAccum += dy; userNavAt = Date.now(); }
     else if (dy < -4) upAccum = 0;
     if (upAccum > 60) followBottom = false;
   }
@@ -1289,7 +1567,32 @@ function updateFabs() {
 chatScroll.addEventListener("scroll", updateFabs);
 window.addEventListener("scroll", updateFabs, { passive: true });
 btnTop.onclick = () => { followBottom = false; upAccum = 999; fabScrollTo(0); };
-btnBottom.onclick = () => { followBottom = true; upAccum = 0; fabScrollTo(scrollInfo().max); };
+btnBottom.onclick = () => { followBottom = true; upAccum = 0; userNavAt = 0; fabScrollTo(scrollInfo().max); };
+
+// Touch intent (phones): the finger is the clearest signal, stronger than the
+// wheel hysteresis above — inside the 90px re-arm band every late content
+// re-pin resets the climb and the view feels frozen at the bottom. Pulling
+// the page down = reading older content: disarm follow immediately. Any
+// deliberate drag (>20px) stamps userNavAt so ResizeObserver / live-sync
+// re-pins defer instead of rubber-banding against the gesture.
+let touchY0 = null, touchAccum = 0;
+chatEl.addEventListener("touchstart", (e) => {
+  if (!e.touches.length) return;
+  touchY0 = e.touches[0].clientY; touchAccum = 0;
+}, { passive: true });
+chatEl.addEventListener("touchmove", (e) => {
+  if (touchY0 == null || !e.touches.length) return;
+  const dy = touchY0 - e.touches[0].clientY; // >0: finger moved up
+  touchY0 = e.touches[0].clientY;
+  touchAccum += dy;
+  if (Math.abs(touchAccum) <= 20) return;
+  userNavAt = Date.now();
+  if (touchAccum < 0) { followBottom = false; upAccum = 999; } // pulled down
+  touchAccum = 0;
+}, { passive: true });
+const touchNavReset = () => { touchY0 = null; touchAccum = 0; };
+chatEl.addEventListener("touchend", touchNavReset, { passive: true });
+chatEl.addEventListener("touchcancel", touchNavReset, { passive: true });
 
 
 // ---------------- qr modal ----------------
@@ -1358,6 +1661,40 @@ function connectEvents() {
   es.onerror = () => { try { es.close(); } catch { } setTimeout(connectEvents, 5000); };
 }
 
+// ---------------- export: long image / PDF for sharing ----------------
+// The phone shares a conversation by opening the server-rendered raster in a
+// tab (see exportOpen / exportCapture). The tab is opened synchronously so
+// iOS Safari does not block the popup, then swapped for the blob on arrival.
+let exporting = false;
+// Per-answer share: `msg` is the message object whose reply gets rasterized;
+// its index is resolved on click so the closure stays valid across re-renders.
+function exportOpen(fmt, msg) {
+  if (!curId) { toast("先打开一个会话再导出。"); return; }
+  if (exporting) { toast("正在导出中，请稍候…"); return; }
+  const idx = (session && msg) ? session.messages.indexOf(msg) : -1;
+  const single = idx >= 0;
+  exporting = true;
+  const w = window.open("", "_blank");
+  if (w) {
+    try {
+      w.document.write('<p style="font:14px/1.7 system-ui;color:#666;padding:32px;text-align:center">正在生成' +
+        (fmt === "png" ? (single ? "该回答长图" : "整页长图") : " PDF") + '，请稍候…</p>');
+    } catch { }
+  }
+  toast(fmt === "png" ? (single ? "正在生成该回答长图…" : "正在生成整页长图…") : "正在生成 PDF…");
+  const u = `/export.${fmt}?id=${encodeURIComponent(curId)}${single ? "&msg=" + idx : ""}`;
+  fetch(u).then(async (r) => {
+    if (!r.ok) { const j = await r.json().catch(() => null); throw new Error((j && j.error) || ("HTTP " + r.status)); }
+    const b = await r.blob();
+    const o = URL.createObjectURL(b);
+    if (w) w.location.replace(o);
+    setTimeout(() => URL.revokeObjectURL(o), 120000);
+  }).catch((e) => {
+    toast("导出失败：" + ((e && e.message) || e));
+    if (w) { try { w.close(); } catch { } }
+  }).finally(() => { exporting = false; });
+}
+
 // ---------------- init ----------------
 (function init() {
   applyTheme();
@@ -1368,4 +1705,5 @@ function connectEvents() {
   loadBackends();
   connectEvents();
   setConvDrawer(false);
+  if (EXPORT_ID) openChat(EXPORT_ID).catch(() => { });
 })();

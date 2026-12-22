@@ -11,6 +11,8 @@ import os from 'node:os';
 import { execSync, spawn } from 'node:child_process';
 import { Readable } from 'node:stream';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(__dirname, 'public');
@@ -484,6 +486,12 @@ const FETCH_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (
 // >= 22 ships a global WebSocket. Same browser detection as the desktop host.
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+// Race a promise against a hard deadline. Used to cap tool stages that can
+// otherwise stall for minutes: e.g. a hung page makes every CDP evaluate wait
+// its full 20s timeout, and retry loops multiply that into a "frozen" tool.
+const withTimeout = (p, ms, msg = 'timed out') =>
+  Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms))]);
+
 async function findChromeExe() {
   try {
     const mod = await import(pathToFileURL('F:\\Strata\\host\\server\\agent\\browser-probe.mjs').href);
@@ -579,7 +587,11 @@ async function bringWindowOnscreen(base, targetId) {
   }
 }
 
-async function browserScrape(url) {
+async function browserScrape(url, capMs = 50000) {
+  // Hard cap on the whole scrape. The caller (web_fetch) also races this
+  // promise as a backstop; the deadline checks below let the loops exit early
+  // so cleanup() kills the browser promptly instead of minutes later.
+  const end = Date.now() + capMs;
   const exe = await findChromeExe();
   if (!exe) throw new Error('no installed Chrome/Edge found for browser scraping');
   // Cloudflare fingerprints headless Chrome and stalls its managed challenge, so the
@@ -604,6 +616,7 @@ async function browserScrape(url) {
     const portFile = path.join(profile, 'DevToolsActivePort');
     let base = null;
     for (let i = 0; i < 150 && !base; i++) {
+      if (Date.now() > end) throw new Error('browser scrape timed out: browser startup');
       await sleep(200);
       try {
         const [port, pth] = fs.readFileSync(portFile, 'utf8').split(/\r?\n/);
@@ -613,6 +626,7 @@ async function browserScrape(url) {
     if (!base) throw new Error('browser did not open its debug port');
     let target = null;
     for (let i = 0; i < 80 && !target; i++) {
+      if (Date.now() > end) throw new Error('browser scrape timed out: no page target');
       await sleep(300);
       try {
         const list = await (await fetch(base + '/json/list', { signal: AbortSignal.timeout(3000) })).json();
@@ -666,6 +680,7 @@ async function browserScrape(url) {
       await send('Page.navigate', { url });
       let ready = false;
       for (let i = 0; i < 60; i++) {
+        if (Date.now() > end) throw new Error('browser scrape timed out: page load');
         const r = await send('Runtime.evaluate', { expression: 'document.readyState', returnByValue: true });
         if (r.result && r.result.result && r.result.result.value === 'complete') { ready = true; break; }
         await sleep(500);
@@ -675,6 +690,7 @@ async function browserScrape(url) {
       // Cloudflare-style interstitials auto-resolve and redirect after a few seconds.
       let out = { title: '', url: url, text: '' };
       for (let i = 0; i < 9; i++) {
+        if (Date.now() > end) break;
         if (i) await sleep(1500);
         const r = await send('Runtime.evaluate', {
           expression: 'JSON.stringify({ title: document.title, url: location.href, text: (document.body && document.body.innerText) || "" })',
@@ -687,7 +703,7 @@ async function browserScrape(url) {
       // profile: the Turnstile widget renders a checkbox nobody clicks. Click it
       // and wait for the real page to replace the challenge.
       if (String(out.text || '').trim().length <= 200) {
-        let solved = await solveCloudflare(send, ctxByFrame).catch(() => null);
+        let solved = await withTimeout(solveCloudflare(send, ctxByFrame), 15000, 'cloudflare solve timed out').catch(() => null);
         // Off-screen windows score lower with Cloudflare. If the click failed,
         // show the window on the visible desktop for a moment and retry once.
         if (!solved && headed) {
@@ -697,6 +713,7 @@ async function browserScrape(url) {
           // different (passing) Cloudflare outcome than the first, stalled one.
           await send('Page.navigate', { url }).catch(() => { });
           for (let i = 0; i < 20; i++) {
+            if (Date.now() > end) break;
             await sleep(1000);
             const r = await send('Runtime.evaluate', {
               expression: 'JSON.stringify({ title: document.title, url: location.href, text: (document.body && document.body.innerText) || "" })',
@@ -705,7 +722,7 @@ async function browserScrape(url) {
             const o = JSON.parse((r.result && r.result.result && r.result.result.value) || '{}');
             if (o && String(o.text || '').trim().length > 200) { solved = o; break; }
           }
-          if (!solved) solved = await solveCloudflare(send, ctxByFrame).catch(() => null);
+          if (!solved) solved = await withTimeout(solveCloudflare(send, ctxByFrame), 15000, 'cloudflare solve timed out').catch(() => null);
         }
         if (solved) out = solved;
       }
@@ -716,6 +733,337 @@ async function browserScrape(url) {
   } finally {
     cleanup();
   }
+}
+
+// ---------------- chat export: long image / PDF ----------------
+// The phone wants to share a conversation as one picture or a PDF. System
+// long-screenshots and print-to-PDF both mangle the app layout, so we render
+// the web app in export mode (?export=<id>: light theme, no chrome, every
+// message expanded, HTML previews grown to full height) in the installed
+// Chrome and rasterize it here: full-page PNG via clip beyond the viewport,
+// or paginated PDF via printToPDF. Same zero-dep raw-CDP machinery as
+// browserScrape above.
+// ---------------- PNG decode / stitch (for long-image exports) ----------------
+// Chrome caps a single screenshot raster at ~16384px, so very long conversations
+// are captured as vertical tiles and re-stitched here into one full-size PNG.
+// Zero-dependency: zlib is built in; filters follow the PNG spec.
+const PNG_CRC_TABLE = (() => {
+  const t = new Int32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c;
+  }
+  return t;
+})();
+function pngCrc(buf) {
+  let c = -1;
+  for (let i = 0; i < buf.length; i++) c = PNG_CRC_TABLE[(c ^ buf[i]) & 255] ^ (c >>> 8);
+  return (c ^ -1) >>> 0;
+}
+function pngChunk(type, data) {
+  const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+  const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+  const crc = Buffer.alloc(4); crc.writeUInt32BE(pngCrc(body));
+  return Buffer.concat([len, body, crc]);
+}
+function pngDecode(buf) {
+  let off = 8, w = 0, h = 0, ct = 0;
+  const idat = [];
+  while (off + 8 <= buf.length) {
+    const len = buf.readUInt32BE(off);
+    const type = buf.toString('ascii', off + 4, off + 8);
+    const data = buf.subarray(off + 8, off + 8 + len);
+    if (type === 'IHDR') { w = data.readUInt32BE(0); h = data.readUInt32BE(4); ct = data[9]; }
+    else if (type === 'IDAT') idat.push(data);
+    off += 12 + len;
+    if (type === 'IEND') break;
+  }
+  const bpp = ct === 6 ? 4 : ct === 2 ? 3 : ct === 0 ? 1 : 0;
+  if (!bpp) throw new Error('png: unsupported color type ' + ct);
+  const raw = zlib.inflateSync(Buffer.concat(idat));
+  const stride = w * bpp;
+  const out = Buffer.alloc(h * stride);
+  let prev = Buffer.alloc(stride);
+  for (let y = 0; y < h; y++) {
+    const base = y * (stride + 1);
+    const ft = raw[base];
+    const cur = Buffer.from(raw.subarray(base + 1, base + 1 + stride));
+    for (let x = 0; x < stride; x++) {
+      const a = x >= bpp ? cur[x - bpp] : 0;
+      const b = prev[x];
+      const c = x >= bpp ? prev[x - bpp] : 0;
+      let v = cur[x];
+      if (ft === 1) v = (v + a) & 255;
+      else if (ft === 2) v = (v + b) & 255;
+      else if (ft === 3) v = (v + ((a + b) >> 1)) & 255;
+      else if (ft === 4) {
+        const p = a + b - c;
+        const pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+        v = (v + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c)) & 255;
+      }
+      cur[x] = v;
+    }
+    cur.copy(out, y * stride);
+    prev = cur;
+  }
+  return { w, h, bpp, data: out };
+}
+function pngEncode(w, h, bpp, data) {
+  const ct = bpp === 4 ? 6 : bpp === 3 ? 2 : 0;
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4);
+  ihdr[8] = 8; ihdr[9] = ct;
+  const stride = w * bpp;
+  const raw = Buffer.alloc(h * (stride + 1));
+  for (let y = 0; y < h; y++) data.copy(raw, y * (stride + 1) + 1, y * stride, (y + 1) * stride);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', zlib.deflateSync(raw, { level: 6 })),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+function stitchPng(tiles) {
+  const imgs = tiles.map(t => pngDecode(t));
+  const w = imgs[0].w, bpp = imgs[0].bpp;
+  const h = imgs.reduce((s, im) => s + im.h, 0);
+  const data = Buffer.alloc(h * w * bpp);
+  let off = 0;
+  for (const im of imgs) { im.data.copy(data, off); off += im.h * w * bpp; }
+  return pngEncode(w, h, bpp, data);
+}
+
+async function exportCapture(pageUrl, fmt, capMs = 90000) {
+  const end = Date.now() + capMs;
+  const exe = await findChromeExe();
+  if (!exe) throw new Error('no installed Chrome/Edge found for export');
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'strata-webui-export-'));
+  const proc = spawn(exe, [
+    '--headless=new', '--hide-scrollbars',
+    '--remote-debugging-port=0', '--user-data-dir=' + profile,
+    '--no-first-run', '--no-default-browser-check', '--disable-gpu',
+    '--no-sandbox', '--mute-audio', '--lang=zh-CN',
+    'about:blank',
+  ], { stdio: 'ignore', windowsHide: true });
+  const cleanup = () => {
+    try { proc.kill(); } catch { }
+    setTimeout(() => { try { fs.rmSync(profile, { recursive: true, force: true }); } catch { } }, 3000);
+  };
+  try {
+    const portFile = path.join(profile, 'DevToolsActivePort');
+    let base = null;
+    for (let i = 0; i < 150 && !base; i++) {
+      if (Date.now() > end) throw new Error('export timed out: browser startup');
+      await sleep(200);
+      try {
+        const [port, pth] = fs.readFileSync(portFile, 'utf8').split(/\r?\n/);
+        if (/^\d{2,5}$/.test(port ?? '') && pth) base = `http://127.0.0.1:${port}`;
+      } catch { }
+    }
+    if (!base) throw new Error('export: browser did not open its debug port');
+    let target = null;
+    for (let i = 0; i < 80 && !target; i++) {
+      if (Date.now() > end) throw new Error('export timed out: no page target');
+      await sleep(300);
+      try {
+        const list = await (await fetch(base + '/json/list', { signal: AbortSignal.timeout(3000) })).json();
+        target = (list || []).find(t => t.type === 'page' && t.webSocketDebuggerUrl);
+      } catch { }
+    }
+    if (!target) throw new Error('export: no page target in browser');
+    const ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((res, rej) => {
+      ws.onopen = res;
+      ws.onerror = () => rej(new Error('devtools websocket error'));
+      setTimeout(() => rej(new Error('devtools websocket timeout')), 10000);
+    });
+    let seq = 0;
+    const pending = new Map();
+    ws.onmessage = ev => {
+      let m; try { m = JSON.parse(ev.data); } catch { return; }
+      if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
+    };
+    const send = (method, params = {}, timeoutMs = 20000) => new Promise((res, rej) => {
+      const id = ++seq;
+      pending.set(id, res);
+      ws.send(JSON.stringify({ id, method, params }));
+      setTimeout(() => { if (pending.has(id)) { pending.delete(id); rej(new Error('CDP timeout: ' + method)); } }, timeoutMs);
+    });
+    try {
+      await send('Page.enable');
+      await send('Page.navigate', { url: pageUrl });
+      // The page signals readiness once every message, font and embedded
+      // preview frame has settled (see markExportReady in public/app.js).
+      let ready = false;
+      for (let i = 0; i * 500 < capMs - 10000 && !ready; i++) {
+        if (Date.now() > end) break;
+        await sleep(500);
+        const r = await send('Runtime.evaluate', { expression: 'window.__EXPORT_READY__ === true', returnByValue: true });
+        ready = !!(r.result && r.result.result && r.result.result.value === true);
+      }
+      if (!ready) throw new Error('export timed out waiting for the page to render');
+      await sleep(400);
+      // Grow embedded preview frames to their real content height (they are
+      // same-origin in export mode), then re-measure after any reflow.
+      const growFrames = `(()=>{let n=0;document.querySelectorAll('.html-prev__frame').forEach(f=>{try{const h=f.contentDocument&&f.contentDocument.documentElement.scrollHeight;if(h){f.style.height=Math.min(h+4,30000)+'px';n++;}}catch(e){}});return n;})()`;
+      await send('Runtime.evaluate', { expression: growFrames, returnByValue: true });
+      if (fmt === 'pdf') {
+        const r = await send('Page.printToPDF', {
+          printBackground: true, transferMode: 'ReturnAsBase64',
+          marginTop: 0.4, marginBottom: 0.5, marginLeft: 0.45, marginRight: 0.45,
+          paperWidth: 8.27, paperHeight: 11.69,
+        }, 60000);
+        const data = r.result && r.result.data;
+        if (!data) throw new Error('printToPDF returned no data');
+        return { type: 'application/pdf', ext: 'pdf', buf: Buffer.from(data, 'base64') };
+      }
+      // PNG: render at phone width (420 CSS px) so the share raster uses the
+      // same mobile typography/spacing the user sees on the phone (the <=640px
+      // media queries in app.css: flat bubbles, roomier leading), then measure
+      // the true document height and capture beyond the viewport. Clip scale
+      // keeps the output under the ~16384px texture cap for long chats.
+      const W = 420;
+      await send('Emulation.setDeviceMetricsOverride', { width: W, height: 1200, deviceScaleFactor: 1, mobile: false });
+      await sleep(700);
+      await send('Runtime.evaluate', { expression: growFrames, returnByValue: true });
+      // Measure to the bottom of the chat content, not the document: page-level
+      // padding below .chat__inner would otherwise raster as dead space.
+      const hRes = await send('Runtime.evaluate', {
+        expression: `(()=>{const e=document.querySelector('.chat__inner');const fb=e?e.getBoundingClientRect():null;` +
+          `return Math.ceil((fb?fb.bottom+window.scrollY:Math.max(document.documentElement.scrollHeight,document.body.scrollHeight))+24);})()`, returnByValue: true,
+      });
+      let H = Math.ceil(Number(hRes.result && hRes.result.result && hRes.result.result.value) || 1200);
+      H = Math.max(600, Math.min(H, 120000));
+      await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
+      await sleep(500);
+      await send('Runtime.evaluate', { expression: growFrames, returnByValue: true });
+      const shot = async (clip, timeoutMs) => {
+        const r = await send('Page.captureScreenshot', {
+          format: 'png', captureBeyondViewport: true, clip,
+        }, timeoutMs);
+        if (!r.result || !r.result.data) throw new Error('captureScreenshot returned no data');
+        return Buffer.from(r.result.data, 'base64');
+      };
+      if (H <= 16384) {
+        // Short conversation: single raster; scale up for sharpness (3x on
+        // phones) while staying under the ~16384px texture cap.
+        const scale = Math.min(3, 16384 / Math.max(H, 1));
+        return { type: 'image/png', ext: 'png', buf: await shot({ x: 0, y: 0, width: W, height: H, scale }, 60000) };
+      }
+      // Long conversation: capture vertical tiles (each under the texture cap)
+      // and stitch them into one full-width PNG. Tiles render at 2x sharpness;
+      // TILE is in CSS px so each tile stays at 16000 device px.
+      const TILE = 8000;
+      const tiles = [];
+      for (let y = 0; y < H; y += TILE) {
+        tiles.push(await shot({ x: 0, y, width: W, height: Math.min(TILE, H - y), scale: 2 }, 60000));
+      }
+      return { type: 'image/png', ext: 'png', buf: stitchPng(tiles) };
+    } finally {
+      try { ws.close(); } catch { }
+    }
+  } finally {
+    cleanup();
+  }
+}
+
+// Locate a generated HTML page inside a saved chat: the content of the last
+// (or, with `p`, the last path-matching) completed write tool that produced it.
+async function findHtmlToolContent(id, p) {
+  const base = await hostUrl();
+  if (!base) return null;
+  const r = await fetch(base + '/api/chats/' + encodeURIComponent(id), { headers: { 'x-strata-client': 'strata-webui' } });
+  if (!r.ok) return null;
+  const j = await r.json();
+  const inner = Array.isArray(j) ? j : (j.session || {});
+  const msgs = Array.isArray(inner.messages) ? inner.messages : [];
+  let found = null;
+  for (const m of msgs) {
+    for (const t of Array.isArray(m.tools) ? m.tools : []) {
+      const a = (t && t.args) || {};
+      if (t && t.name === 'write' && /\.html?$/i.test(String(a.file_path || '')) && typeof a.content === 'string') {
+        if (!p || String(a.file_path || '').endsWith(p)) found = a.content;
+      }
+    }
+  }
+  return found;
+}
+
+// Same lookup for a full-document ```html fence inside a saved answer: the
+// fence is the delivery channel when the model pastes the page instead of
+// writing a file, and it must get the same viewer (toolbar + rasterizer) the
+// write-tool pages get (2026-12-22). With `mid`, that message only; without,
+// the last complete fence document in the chat.
+async function findHtmlFenceContent(id, mid) {
+  const base = await hostUrl();
+  if (!base) return null;
+  const r = await fetch(base + '/api/chats/' + encodeURIComponent(id), { headers: { 'x-strata-client': 'strata-webui' } });
+  if (!r.ok) return null;
+  const j = await r.json();
+  const inner = Array.isArray(j) ? j : (j.session || {});
+  const msgs = Array.isArray(inner.messages) ? inner.messages : [];
+  const FENCE = /```[ \t]*html[ \t]*\r?\n([\s\S]*?)```/i;
+  const isDoc = s => /^\s*<(?:!doctype\s+html|html[\s>])/i.test(s || '');
+  const pick = m => {
+    const c = m && typeof m.content === 'string' ? m.content : (Array.isArray(m && m.content)
+      ? m.content.filter(p => p && p.type === 'text').map(p => p.text).join('\n') : '');
+    for (const mt of c.matchAll(new RegExp(FENCE.source, 'gi'))) if (isDoc(mt[1])) return mt[1];
+    return null;
+  };
+  if (mid) {
+    const m = msgs.find(x => x && x.id === mid);
+    return m ? pick(m) : null;
+  }
+  for (let i = msgs.length - 1; i >= 0; i--) { const c = pick(msgs[i]); if (c) return c; }
+  return null;
+}
+
+// Standalone viewer for a generated HTML page: the page in a full-height
+// same-origin iframe plus a toolbar whose button rasterizes the page through
+// the server (phone screenshots of the inline iframe card never captured the
+// inner page; this gives every device a reliable "save as long image").
+function viewPage(content, shotUrl) {
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HTML 页面</title>
+<style>
+  body{margin:0;background:#f9fafb;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  #bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;
+    padding:8px 12px;background:#fff;border-bottom:1px solid #dee5ee}
+  #bar button{flex:none;padding:6px 12px;border:1px solid #dee5ee;border-radius:8px;
+    background:#fff;font-size:13px;cursor:pointer}
+  #bar button:active{background:#f7f7f7}
+  #bar span{color:#6f6f6f;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  iframe{display:block;width:100%;border:0;background:#fff}
+</style></head><body>
+<div id="bar"><button id="shot" type="button">保存为长图</button><span id="nm"></span></div>
+<iframe id="f" sandbox="allow-scripts allow-popups allow-modals allow-same-origin"></iframe>
+<script>
+  // Escape every "<" as \\u003c so the closing-script tag sequence inside the
+  // embedded page cannot terminate this script element early and leak the rest
+  // as visible text (HTML parsing ignores JS comments, so even comments here
+  // must not contain that sequence).
+  var SRC = ${JSON.stringify(content).replace(/</g, '\\u003c')};
+  var f = document.getElementById("f");
+  f.srcdoc = SRC;
+  // Grow the frame to the page's full height so the tab scrolls like a normal
+  // page (system long screenshots work on it too).
+  f.addEventListener("load", function () {
+    try {
+      var h = f.contentDocument && f.contentDocument.documentElement.scrollHeight;
+      if (h) f.style.height = (h + 4) + "px";
+    } catch (e) { }
+  });
+  document.getElementById("shot").onclick = function () {
+    // Open the result tab synchronously (mobile popup blockers), then fill it.
+    var w = window.open("", "_blank");
+    fetch(${JSON.stringify(shotUrl)}).then(function (r) { return r.blob(); }).then(function (bl) {
+      var u = URL.createObjectURL(bl);
+      if (w) w.location.replace(u); else window.open(u, "_blank");
+    }).catch(function () { if (w) w.close(); alert("截图失败，请重试"); });
+  };
+</script></body></html>`;
 }
 
 // The desktop's Settings -> Tools -> Web search choice lives in the host state
@@ -999,15 +1347,23 @@ async function wikiSearchBest(query) {
   return out;
 }
 
-/** Rough token estimate: CJK ≈ 1 token/char, other scripts ≈ 1 token/4 chars. */
+/** Rough token estimate: CJK ≈ 1 token/char, other scripts ≈ 1 token/4 chars.
+ * Long base64 runs (inline data: URLs from image search) are counted ≈ 1
+ * token/char: BPE splits base64 almost per character, and the old /4 estimate
+ * undercounted a 188 KB data URL ~3x, so fitToContext believed an oversized
+ * prompt fit and the engine 400'd with "request exceeds the context window"
+ * (the 2026-12-21 mobile "empty answer" bug). */
+const B64_RUN_RE = /[A-Za-z0-9+/]{40,}={0,2}/g;
 function estTokens(s) {
+  let b64 = 0;
+  const rest = String(s).replace(B64_RUN_RE, m => { b64 += m.length; return ' '; });
   let cjk = 0, other = 0;
-  for (const ch of s) {
+  for (const ch of rest) {
     const c = ch.codePointAt(0);
     if ((c >= 0x2e80 && c <= 0x9fff) || (c >= 0xac00 && c <= 0xd7af) || (c >= 0xf900 && c <= 0xfaff) || (c >= 0xff00 && c <= 0xffef)) cjk++;
     else other++;
   }
-  return cjk + Math.ceil(other / 4);
+  return cjk + Math.ceil(other / 4) + b64;
 }
 
 function estMsgTokens(m) {
@@ -1051,6 +1407,16 @@ function fitToContext(msgs, budget = CONTEXT_BUDGET) {
   }
   // 3) still over (long prose history without tools)? cap old prose harder.
   if (total() > budget) shrink(500, 700);
+  // 4) still over? Steps 1-3 only touch messages older than KEEP_RECENT, so a
+  // short chat (< 12 messages) with one huge recent tool result (e.g. an inline
+  // base64 image from web_image) slips through whole and the engine 400s on
+  // overflow. Cap even the recent tool results — better a trimmed source than
+  // no answer at all.
+  if (total() > budget) {
+    for (const m of msgs) {
+      if (m.role === 'tool' && typeof m.content === 'string' && m.content.length > 2000) m.content = cut(m.content, 2000);
+    }
+  }
   return msgs;
 }
 
@@ -1162,6 +1528,24 @@ async function commonsImages(query, limit = 5) {
 }
 
 /** Real photos via the keyed provider (Exa returns per-page image links); Commons otherwise. */
+/** Save an inline data: URL (from image search) into gen/ and return its short
+ * /gen/<file> path, so the 100+ KB base64 blob never rides along in chat text.
+ * Returns null if the URL is not a decodable image data URL. */
+async function saveDataUrlImage(dataUrl) {
+  try {
+    const m = /^data:(image\/[a-z0-9.+-]+);base64,([\s\S]+)$/i.exec(String(dataUrl).trim());
+    if (!m) return null;
+    const mime = m[1].toLowerCase();
+    const ext = ({ 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' })[mime] || 'img';
+    const buf = Buffer.from(m[2], 'base64');
+    if (!buf.length) return null;
+    try { fs.mkdirSync(GEN_DIR, { recursive: true }); } catch { }
+    const file = path.join(GEN_DIR, `web-${Date.now().toString(36)}-${crypto.randomBytes(4).toString('hex')}.${ext}`);
+    await fs.promises.writeFile(file, buf);
+    return '/gen/' + path.basename(file);
+  } catch { return null; }
+}
+
 async function webImages(query, limit = 6) {
   const cfg = webuiSearchConfig() || desktopSearchConfig();
   if (cfg && cfg.provider === 'exa' && cfg.key) {
@@ -1255,7 +1639,9 @@ async function runTool(name, args) {
       if (r.ok && text.length > 200) return { text, ui: { url, title } };
       // Blocked, empty or script-only page: render it in the local browser first 閳?      // a real Chrome executes the JS and passes the bot checks that block plain fetches.
       try {
-        const bo = await browserScrape(url);
+        // Backstop race: even if an inner stage blocks past its own cap, the
+        // browser stage never holds the tool longer than 55s; jina runs next.
+        const bo = await withTimeout(browserScrape(url, 50000), 55000, 'browser scrape timed out');
         const bt = bo.text.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
         if (bt.length > 200) return { text: bt.slice(0, 8000), ui: { url, title: bo.title || title, via: 'browser' } };
       } catch { /* fall through to the reader proxy below */ }
@@ -1284,10 +1670,24 @@ async function runTool(name, args) {
       if (!imgs.length) {
         return { text: `No web images found for "${query}". Try different keywords, or answer in text.`, ui: { query, images: [] } };
       }
-      const text = imgs.map((im, i) => `${i + 1}. ${im.alt || 'image'}\n   image: ${im.url}\n   page: ${im.source || ''}`).join('\n');
+      // Some image hosts answer with inline data: URLs (100+ KB of base64).
+      // Left as-is they bloat every replay of this tool result and can blow the
+      // engine context window on their own. Save them to gen/ and serve them
+      // back as short /gen/ paths, like gen_image does; drop what cannot be saved.
+      for (const im of imgs) {
+        const u = String(im.url || '');
+        if (!u.startsWith('data:')) continue;
+        const local = await saveDataUrlImage(u);
+        if (local) im.url = local; else im.skip = true;
+      }
+      const usable = imgs.filter(im => !im.skip);
+      if (!usable.length) {
+        return { text: `Image search for "${query}" only returned inline data URLs that could not be saved. Try different keywords, or answer in text.`, ui: { query, images: [], error: true } };
+      }
+      const text = usable.map((im, i) => `${i + 1}. ${im.alt || 'image'}\n   image: ${im.url}\n   page: ${im.source || ''}`).join('\n');
       return {
-        text: `Embed the useful ones inline as ![short description](image url), near the relevant paragraph.\n${text}`,
-        ui: { query, images: imgs },
+        text: `Embed the useful ones inline as ![short description](image url), near the relevant paragraph.\n${text}`.slice(0, 8000),
+        ui: { query, images: usable },
       };
     } catch (e) {
       return { text: String(e.message || e), ui: { query, error: true } };
@@ -1336,6 +1736,9 @@ async function streamStrata(req, res, body) {
   // Ensure the shared hints are present on the system message (create one if
   // absent), without duplicating on re-runs. Handles string and multimodal-array
   // content. LANGUAGE_HINT applies to every completion; TOOL_HINT only in tool mode.
+  // Document-style formatting guidance (data cards / dotted links), appended
+  // to every completion so answers can use the webui's card component.
+  const FORMAT_HINT = '排版风格（网页版文档风格）：正文链接一律用 markdown [标题](url) 形式，客户端会渲染为点线下划线链接，锚文本不要放裸网址。强调关键指标（评测分数、价格、排名等单个数字）时，用引用块做数据卡片，结构为：标题行、单独一行的纯数字、灰色说明行、可选「来源：机构名」行，例如：\n> Artificial Analysis Intelligence Index\n> 64.0\n> GPT-6.3 Astra 官方公布的 AA Intelligence Index v5.0.2 成绩\n> 来源：OpenAI\n每次回答至多 1-2 个卡片，普通叙述不要用卡片，卡片外正文保持普通段落/列表。';
   const appendSystemHint = hint => {
     const sys = messages.find(m => m.role === 'system');
     if (!sys) { messages.unshift({ role: 'system', content: hint }); return; }
@@ -1350,6 +1753,7 @@ async function streamStrata(req, res, body) {
     appendSystemHint(TOOL_HINT);
   }
   appendSystemHint(LANGUAGE_HINT);
+  appendSystemHint(FORMAT_HINT);
   fitToContext(messages);
   res.writeHead(200, {
     'content-type': 'text/event-stream; charset=utf-8',
@@ -1713,6 +2117,85 @@ const handler = async (req, res) => {
       const { qrSvg } = await import('file:///F:/Strata/host/server/qr-svg.mjs');
       res.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'no-store' });
       res.end(qrSvg(text));
+      return;
+    }
+
+    // Conversation export: full-page long image or PDF for sharing. The phone
+    // fetches this and opens the blob in a tab; generation happens here in a
+    // throwaway headless Chrome rendering the app in export mode.
+    if (req.method === 'GET' && (url === '/export.png' || url === '/export.pdf')) {
+      const q = new URLSearchParams((req.url || '').split('?')[1] || '');
+      const id = q.get('id') || '';
+      if (!id) return json(res, 400, { error: 'id required' });
+      const fmt = url === '/export.pdf' ? 'pdf' : 'png';
+      // Optional &msg=<index>: rasterize a single assistant answer (share of
+      // one reply) instead of the whole conversation.
+      const msg = q.get('msg');
+      const extra = (msg != null && /^\d+$/.test(msg)) ? `&msg=${msg}` : '';
+      try {
+        const out = await exportCapture(`http://127.0.0.1:${PORT}/?export=${encodeURIComponent(id)}${extra}`, fmt);
+        const stamp = new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
+        res.writeHead(200, {
+          'content-type': out.type,
+          'cache-control': 'no-store',
+          'content-disposition': `inline; filename="strata-${stamp}.${out.ext}"`,
+          'content-length': out.buf.length,
+        });
+        res.end(out.buf);
+      } catch (e) {
+        console.error('[export]', fmt, e && e.message);
+        if (!res.headersSent) json(res, 502, { error: String((e && e.message) || e) });
+        else try { res.end(); } catch { }
+      }
+      return;
+    }
+
+    // Standalone HTML page viewer + server-side rasterizer for generated pages
+    // (opened from the chat preview's "新标签打开" button).
+    if (req.method === 'GET' && (url === '/view.html' || url === '/raw.html')) {
+      const q = new URLSearchParams((req.url || '').split('?')[1] || '');
+      const id = q.get('id') || '';
+      const p = q.get('p') || '';
+      const mid = q.get('m') || '';
+      if (!id) { json(res, 400, { error: 'id required' }); return; }
+      let content = null;
+      try { content = mid ? await findHtmlFenceContent(id, mid) : await findHtmlToolContent(id, p); } catch (e) { try { fs.appendFileSync(path.join(__dirname, '.view-err.log'), String(e && e.stack || e) + '\n'); } catch { } }
+      if (content == null) { json(res, 404, { error: 'html page not found' }); return; }
+      if (url === '/raw.html') {
+        // Rasterizer handshake: signal readiness once the page has loaded.
+        const doc = content + '<script>window.__EXPORT_READY__=false;addEventListener("load",function(){setTimeout(function(){window.__EXPORT_READY__=true;},300);});</scr' + 'ipt>';
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+        res.end(doc);
+        return;
+      }
+      const shotUrl = '/shot.png?' + new URLSearchParams(mid ? { id, m: mid } : { id, p }).toString();
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+      res.end(viewPage(content, shotUrl));
+      return;
+    }
+
+    if (req.method === 'GET' && url === '/shot.png') {
+      const q = new URLSearchParams((req.url || '').split('?')[1] || '');
+      const id = q.get('id') || '';
+      const p = q.get('p') || '';
+      const mid = q.get('m') || '';
+      if (!id) { json(res, 400, { error: 'id required' }); return; }
+      try {
+        const qs = mid ? `m=${encodeURIComponent(mid)}` : `p=${encodeURIComponent(p)}`;
+        const out = await exportCapture(
+          `http://127.0.0.1:${PORT}/raw.html?id=${encodeURIComponent(id)}&${qs}`, 'png');
+        res.writeHead(200, {
+          'content-type': out.type,
+          'cache-control': 'no-store',
+          'content-disposition': 'inline; filename="strata-page.png"',
+          'content-length': out.buf.length,
+        });
+        res.end(out.buf);
+      } catch (e) {
+        console.error('[shot]', e && e.message);
+        if (!res.headersSent) json(res, 502, { error: String((e && e.message) || e) });
+        else try { res.end(); } catch { }
+      }
       return;
     }
 

@@ -5,10 +5,10 @@
  *    no-store, so the network is the source of truth; the cache is only an
  *    offline fallback). First online visit populates the cache.
  *  - Everything else (API calls, the /api/events SSE stream, /qr.svg,
- *    /gen/* images) passes through untouched — no intercept, no caching.
+ *    /gen/* images) passes through untouched �?no intercept, no caching.
  *  - Bump VERSION to invalidate the cache after shell-breaking changes.
  */
-const VERSION = 'strata-shell-v14';
+const VERSION = 'strata-shell-v32';
 const SHELL = [
   '/',
   '/index.html',

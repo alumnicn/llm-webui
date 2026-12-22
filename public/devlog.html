@@ -448,6 +448,16 @@
   <div class="kv"><b class="lbl lbl-why">教训</b>「页面能打开」≠「连接可用」：证书变更/服务重启后，手机侧长连接（EventSource/SSE）全部失效，页面看似正常但发送无反应。排查顺序：先确认请求是否到达服务器（看 <code>/api</code> 日志），再查前端。</div>
 </article>
 
+<div class="day">2026-12-21 · 移动端空回答修复</div>
+<article class="ev">
+  <h3><span class="tag t-fix">修复</span>#26 移动端空回答：base64 大图撑爆上下文窗口</h3>
+  <div class="when">2026-12-21 早</div>
+  <div class="kv"><b class="lbl lbl-sym">缘起</b>移动端连问两次「埃及的五分钱大饼是什么」，两次都是空气泡（第二次 123ms 即返回，无报错提示）。用该会话原始数据回放实测：引擎 400「request exceeds the context window: prompt (148051 tokens) … in the context (131072)」。</div>
+  <div class="kv"><b class="lbl lbl-why">根因</b><code>web_image</code> 把一张图以 188KB 内嵌 base64 data URL 返回，原样存入聊天记录并在每次追问时完整重发。两道防线同时失守：① <code>estTokens</code> 按 1 token/4 字符估算 base64，低算约 3 倍（估 ~4.7 万 vs 实际 ~13.9 万），<code>fitToContext</code> 误判「放得下」；② <code>fitToContext</code> 只裁剪最近 12 条以前的旧消息，该对话总共 7 条，大图片从未被裁。</div>
+  <div class="kv"><b class="lbl lbl-fix">做法</b>① 根因：<code>web_image</code> 的大 base64 图存盘到 <code>gen/</code>、改回短 <code>/gen/</code> 链接（与 <code>gen_image</code> 同模式），不再进入聊天文本；② <code>estTokens</code> 对长 base64 串按约 1 token/字符计数；③ <code>fitToContext</code> 增加兜底：整体仍超限时，最近消息中的工具结果也裁到 2000 字符；④ 前端失败时把报错文字写入消息，不再出现无解释的空白气泡。验证：原始数据（7 条消息、222,515 字符、含 188KB 图）回放，6.8s 返回完整 1292 字答案、配图正常。</div>
+  <div class="kv"><b class="lbl lbl-why">教训</b>内嵌 base64 是上下文估算的盲区：BPE 对 base64 近乎按字符切分，任何「字符数/常数」的估算都会严重低算。大体积内容（图片、附件）应尽早文件化，别让它以文本形态在聊天记录里滚动重发。</div>
+</article>
+
 
 </div>
 
@@ -539,7 +549,7 @@ F:\Strata\node\node.exe test-keyed.mjs</code></pre>
 
 <footer>
   llm-webui 全量开发记录 · 生成于 2026-12-16 01:15 · 合并更新于 01:30 · #19 更新于 10:05 ·
-  #20–#24 增补于 2026-12-18 11:30 · #25 增补于 2026-12-18 17:40 · 前史（12-12→14）并入自 2026年度回顾存档 ·
+  #20–#24 增补于 2026-12-18 11:30 · #25 增补于 2026-12-18 17:40 · #26 增补于 2026-12-21 07:10 · 前史（12-12→14）并入自 2026年度回顾存档 ·
   依据：原开发会话（s_9eb6i6szcwjz）全量历史、HANDOFF.md（含 2026-12-16 更新）、
   server.mjs / app.js 当前代码与 2026-12-18 备份包。
   本页为自包含单文件，手机可直接打开，也可经 web 服务访问：<code>/devlog.html</code>。
