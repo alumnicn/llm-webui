@@ -58,7 +58,8 @@ public/           web app (vanilla JS, no build step), PWA service worker
 stt.py            faster-whisper local STT
 watchdog.ps1      keep-alive / auto-restart
 test-*.mjs        regression & replay tests (run with plain node)
-HANDOFF.md        full development log & engineering notes (Chinese)
+HANDOFF.zh.md     handoff document — condensed engineering notes (Chinese)
+HANDOFF.en.md     handoff document — condensed engineering notes (English)
 ```
 
 ### Tests
@@ -126,7 +127,8 @@ public/           前端（原生 JS，无构建步骤）、PWA Service Worker
 stt.py            faster-whisper 本地语音识别
 watchdog.ps1      保活 / 自动重启
 test-*.mjs        回归与回放测试（直接 node 运行）
-HANDOFF.md        完整开发记录与工程笔记（中文）
+HANDOFF.zh.md     交接文档——工程要点简版（中文）
+HANDOFF.en.md     交接文档——工程要点简版（英文）
 ```
 
 ### 测试
