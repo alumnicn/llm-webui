@@ -2,10 +2,6 @@
 
 [中文](HANDOFF.zh.md)
 
-> Public version: conversation IDs, chat titles, API keys and local paths have been
-> removed, and 45+ development records are summarized by topic. The full itemized
-> history lives in the private repository history.
-
 ## 1. Overview
 
 A mobile-friendly web UI for a local LLM — the web half of a local assistant stack
