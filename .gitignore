@@ -1,6 +1,6 @@
-models/
+﻿models/
 *.log
-
+sanitize-github.patch
 
 last-answer.txt
 gen/
@@ -8,4 +8,3 @@ dev-log.*
 dev-record-full.*
 server.key
 HANDOFF.md
-
