@@ -2,8 +2,8 @@
 // for representative queries and print what each actually returns.
 const QUERIES = process.argv.slice(2).length
   ? process.argv.slice(2)
-  : ['Hostel trilogy impact on tourism in Slovakia and Czech Republic',
-     '人皮客栈 旅游业 捷克 斯洛伐克 影响'];
+  : ['movie trilogy impact on tourism in europe',
+     '电影 旅游业 影响'];
 
 const FETCH_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 

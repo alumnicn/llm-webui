@@ -1,6 +1,6 @@
 process.env.WEBUI_NO_LISTEN = '1';
 const m = await import('./server.mjs');
-const q = '人皮客栈 旅游业 捷克 斯洛伐克 影响';
+const q = '电影 旅游业 影响';
 const tokens = m.queryTokens(q);
 console.log('tokens:', tokens.join(', '));
 console.log('\n--- wikiSearchBest raw ---');

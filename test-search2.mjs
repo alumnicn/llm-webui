@@ -3,8 +3,8 @@ process.env.WEBUI_NO_LISTEN = '1';
 const { runTool } = await import('./server.mjs');
 
 const queries = [
-  '人皮客栈 旅游业 捷克 斯洛伐克 影响',
-  'Hostel movie tourism Slovakia Czech impact',
+  '电影 旅游业 影响',
+  'movie trilogy tourism impact',
   'Eiffel Tower height',
 ];
 for (const q of queries) {

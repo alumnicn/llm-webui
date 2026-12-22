@@ -5,14 +5,14 @@ async function wikiRaw(q, lang) {
   return (j.query?.search || []).map(x => x.title);
 }
 const tests = [
-  ['zh', '人皮客栈'],
-  ['zh', '人皮客栈 旅游业'],
-  ['zh', '人皮客栈 旅游业 捷克'],
-  ['zh', '恐怖旅舍 斯洛伐克'],
-  ['en', 'hostel film'],
-  ['en', 'hostel movie'],
-  ['en', 'hostel film slovakia'],
-  ['en', 'hostel part iii'],
+  ['zh', '恐怖电影'],
+  ['zh', '恐怖电影 旅游业'],
+  ['zh', '恐怖电影 旅游业 欧洲'],
+  ['zh', '惊悚片 欧洲'],
+  ['en', 'horror film'],
+  ['en', 'horror movie'],
+  ['en', 'horror film europe'],
+  ['en', 'horror sequel'],
 ];
 for (const [lang, q] of tests) {
   const t = await wikiRaw(q, lang);

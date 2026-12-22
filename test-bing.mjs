@@ -19,7 +19,7 @@ async function probe(label, query, setlang) {
 }
 
 await probe('known-answer', 'Eiffel Tower', 'en');
-await probe('hostel-en', 'Hostel trilogy impact on tourism in Slovakia', 'en');
-await probe('hostel-en-nolanguage', 'Hostel movie tourism Slovakia', '');
-await probe('hostel-zh', '人皮客栈 旅游业 捷克', 'en');
-await probe('hostel-zh-nolang', '人皮客栈 旅游业 捷克', '');
+await probe('movie-en', 'movie trilogy impact on tourism in europe', 'en');
+await probe('movie-en-nolanguage', 'movie tourism', '');
+await probe('movie-zh', '电影 旅游业', 'en');
+await probe('movie-zh-nolang', '电影 旅游业', '');

@@ -2,12 +2,12 @@
 const HOST = 'http://127.0.0.1:47831';
 const NEW_ID = 's_llmwebuiarch';
 const at = new Date().toISOString();
-const handoff = `这个会话由旧会话（s_9eb6i6szcwjz）存档导入，继续 llm-webui 项目。
+const handoff = `这个会话由原开发会话存档导入，继续 llm-webui 项目。
 
 项目：手机可访问的 Strata 桌面大模型 Web UI，与桌面端共享 ~/.strata/data/chats 聊天库，SSE 同步。已实现：图片上传、本地语音识别（faster-whisper 替代连不上的浏览器云识别）、工具调用（web_search/web_fetch，服务端 agent 循环）、HTTPS 18443、双二维码、桌面同款 UI。
 
 关键环境事实：
-- 启动：工作目录 C:\\Users\\alumn\\Documents\\Strata\\Workspace\\llm-webui，命令 F:\\Strata\\node\\node.exe server.mjs（后台）。node 不在 PATH。
+- 启动：工作目录为 llm-webui 项目目录，命令 node server.mjs（后台）。node 不在 PATH。
 - 引擎 http://127.0.0.1:18500，模型 qwen4-35b-a3b-ud-q4_k_xl，上下文 131072，从不截断（超了直接 400）。api_key 在 ~/.strata/data/native-instances/*.json。
 - 图片按 vision token 计费（888KB JPEG ≈ 305 token），不是溢出元凶。
 - Strata 主机 http://127.0.0.1:47831；POST /api/chats/import 可导入会话（需 x-strata-client 头）。

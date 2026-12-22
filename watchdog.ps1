@@ -13,7 +13,7 @@ $ErrorActionPreference = 'SilentlyContinue'
 $mutex = New-Object System.Threading.Mutex($false, 'Global\StrataWebUI-Watchdog')
 if (-not $mutex.WaitOne(0)) { exit 0 }
 
-$dir            = 'C:\Users\alumn\Documents\Strata\Workspace\llm-webui'
+$dir            = $PSScriptRoot
 $node           = 'F:\Strata\node\node.exe'
 $enginePort     = 18500   # Strata engine (model server)
 $webPort        = 18000   # llm-webui HTTP port

@@ -13,9 +13,9 @@ async function wikiSearch(lang, query, n = 5) {
 }
 
 const queries = [
-  ['en', 'Hostel film trilogy production Slovakia Czech tourism'],
-  ['en', 'tourism in Slovakia film locations'],
-  ['zh', '人皮客栈 捷克 旅游'],
+  ['en', 'horror film trilogy production locations tourism'],
+  ['en', 'tourism in europe film locations'],
+  ['zh', '恐怖电影 旅游业'],
 ];
 for (const [lang, q] of queries) {
   console.log(`\n=== WIKI(${lang}): ${q} ===`);

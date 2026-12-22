@@ -1,7 +1,7 @@
 // Replay the failing question against the live server and report the outcome.
 const BASE = 'http://127.0.0.1:18000';
 const MODEL = process.argv[2] || 'qwen4-35b-a3b-ud-q4_k_xl';
-const QUESTION = process.argv[3] || '人皮客栈三部曲对捷克斯洛伐克的旅游业有没有影响?';
+const QUESTION = process.argv[3] || '联网搜索：一部经典电影系列对一个欧洲国家的旅游业有没有影响?';
 
 async function main() {
   // discover the model id the webui actually exposes

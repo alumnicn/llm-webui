@@ -12,7 +12,7 @@ async function wikiRaw(q, lang) {
   const j = await r.json();
   return (j.query?.search || []).map(x => x.title);
 }
-for (const q of ['人皮客栈 旅游业 捷克 斯洛伐克 影响', '人皮客栈 捷克 旅游', 'Hostel movie tourism Slovakia Czech impact']) {
+for (const q of ['电影 旅游业 影响', '电影 旅游', 'movie tourism impact']) {
   const kw = wikiKeywords(q);
   const langs = /[\u4e00-\u9fff]/.test(q) ? ['zh', 'en'] : ['en'];
   console.log(`\nQ: ${q}\n  kw: ${kw}`);

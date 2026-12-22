@@ -9,13 +9,13 @@ async function rawFetch(q, lang, ua) {
   return { status: r.status, ok: r.ok, len: body.length, head: body.slice(0, 160) };
 }
 
-console.log('--- m.wikiResults("人皮客栈","zh") ---');
-const res = await m.wikiResults('人皮客栈', 'zh');
+console.log('--- m.wikiResults("恐怖电影","zh") ---');
+const res = await m.wikiResults('恐怖电影', 'zh');
 console.log('count:', res.length, res.map(r => r.title).join(' | '));
 
 console.log('\n--- raw fetch, browser UA ---');
-console.log(JSON.stringify(await rawFetch('人皮客栈', 'zh', UA), null, 1));
+console.log(JSON.stringify(await rawFetch('恐怖电影', 'zh', UA), null, 1));
 
 console.log('\n--- raw fetch, simple UA ---');
-console.log(JSON.stringify(await rawFetch('人皮客栈', 'zh', 'strata-webui/1.0'), null, 1));
+console.log(JSON.stringify(await rawFetch('恐怖电影', 'zh', 'strata-webui/1.0'), null, 1));
 process.exit(0);
