@@ -1,0 +1,145 @@
+# llm-webui
+
+[English](#english) | [中文](#中文)
+
+---
+
+## English
+
+A mobile-friendly web UI for a **local LLM engine**, in the spirit of self-hosted UIs like Unsloth's — no cloud required. It is a zero-dependency Node.js proxy that sits in front of a local inference engine (OpenAI-compatible API) and serves a chat web app you open on your phone or any device on the LAN.
+
+> This is the web UI half of **Strata**, a local-first assistant stack: the desktop app and this web UI share one chat store and stay in sync in real time.
+
+### Features
+
+- **Streaming chat** over SSE, with server-side agent tool loop (bounded rounds + tool-call budget, graceful final-answer fallback)
+- **Shares chat history with the desktop app** — same store (`~/.strata/data/chats/*.json`), live SSE sync, rename/delete propagate both ways
+- **Built-in tools**
+  - `web_search` — parallel keyless search (DuckDuckGo → Bing fallback + Wikipedia full-text API), relevance ranking; optional API providers (Exa / Tavily / Brave / Perplexity / DeepSeek) switchable at runtime
+  - `web_fetch` — direct fetch + reader proxy + headless-browser stage with hard timeouts and Cloudflare handling
+  - `web_image` — image search with hotlink-proof proxy
+  - `gen_image` — local image generation via ComfyUI (auto port detection), artifacts saved and served from `/gen/`
+- **Local speech-to-text** — faster-whisper fallback when the browser's Web Speech API can't reach the cloud (Android)
+- **Image uploads** (multimodal; large images are stored to disk and referenced by short links to protect the context window)
+- **Context guard** — three-tier automatic compression so long conversations never exceed the engine's window
+- **Rich rendering** — Markdown (GFM tables, formulas), inline previews for HTML documents in chat, document-style data cards, shareable long-image / PDF export of any answer
+- **PWA** — installable, offline shell, service-worker versioned
+- **HTTPS + QR code** — self-signed cert, scan to open on a phone (camera/mic need HTTPS); optional Tailscale for off-LAN access
+- **Watchdog** — auto-restarts the proxy if it crashes; stops it gracefully when the engine goes offline
+
+### Architecture
+
+```
+Phone / Browser  ⇄  server.mjs (zero-dependency Node proxy, HTTP 18000 / HTTPS 18443)
+                        ⇅  SSE live-sync
+Desktop app  ⇄  shared chat store (~/.strata/data/chats/*.json)
+                        ⇅  OpenAI-compatible API
+Local engine (e.g. llama.cpp-style server, context 131k)  +  ComfyUI  +  faster-whisper
+```
+
+### Quick start
+
+Requirements: Node.js (any the proxy uses only built-in modules), optional Python 3 for STT, optional ComfyUI for image generation.
+
+```bash
+# point it at your engine (edit the base URL / API key at the top of server.mjs)
+node server.mjs
+# then open:
+#   http://<your-lan-ip>:18000   or   https://<your-lan-ip>:18443  (QR code on first page)
+```
+
+On Windows the repo ships `start-webui.cmd`, a `watchdog.ps1` (auto-restart, engine-aware) and a startup VBS for silent launch.
+
+### Layout
+
+```
+server.mjs        zero-dependency proxy: chat SSE, agent tool loop, search/fetch/image/STT endpoints, export pipeline
+public/           web app (vanilla JS, no build step), PWA service worker
+stt.py            faster-whisper local STT
+watchdog.ps1      keep-alive / auto-restart
+test-*.mjs        regression & replay tests (run with plain node)
+HANDOFF.md        full development log & engineering notes (Chinese)
+```
+
+### Tests
+
+```bash
+node --check server.mjs
+node test-replay.mjs   # end-to-end replay against a live server
+node test-fit.mjs      # long-conversation context compression
+node test-render.mjs   # markdown renderer regression suite
+```
+
+---
+
+## 中文
+
+一个面向**本地大模型引擎**的手机端 Web UI，理念与 Unsloth 等自托管界面一致——无需云端。它是一个零依赖的 Node.js 代理，架在本地推理引擎（OpenAI 兼容 API）前面，对外提供手机/局域网任意设备可直接打开的聊天网页。
+
+> 这是 **Strata** 本地助手体系的网页端：桌面应用与本 Web UI 共享同一份聊天记录，实时互相同步。
+
+### 功能
+
+- **流式对话**（SSE），服务端代理 agent 工具循环（轮数上限 + 工具调用预算，收尾兜底链）
+- **与桌面端共享聊天记录**——同一份存储（`~/.strata/data/chats/*.json`），SSE 实时同步，重命名/删除双向传播
+- **内置工具**
+  - `web_search`——无密钥并行检索（DuckDuckGo→Bing 兜底 + 维基百科全文 API）+ 相关度排序；可运行时切换 API 提供商（Exa / Tavily / Brave / Perplexity / DeepSeek）
+  - `web_fetch`——直连抓取 + reader 代理 + 无头浏览器阶段，硬性超时与 Cloudflare 处理
+  - `web_image`——图片搜索，自带防盗链代理
+  - `gen_image`——ComfyUI 本地生图（端口自动探测），产物存盘经 `/gen/` 提供
+- **本地语音识别**——浏览器 Web Speech API 连不上云端（安卓）时回退 faster-whisper
+- **图片上传**（多模态；大图存盘改短链接，保护上下文窗口）
+- **上下文守卫**——三级自动压缩，长对话永不超引擎窗口
+- **富渲染**——Markdown（GFM 表格、公式）、聊天内 HTML 文档内联预览、文档风格数据卡片、任意回答可导出长图 / PDF
+- **PWA**——可安装、离线壳、Service Worker 版本化
+- **HTTPS + 二维码**——自签证书，手机扫码即开（摄像头/麦克风需要 HTTPS）；可选 Tailscale 外网访问
+- **看门狗**——崩溃自动拉起；引擎离线时优雅停机
+
+### 架构
+
+```
+手机 / 浏览器  ⇄  server.mjs（零依赖 Node 代理，HTTP 18000 / HTTPS 18443）
+                        ⇅  SSE 实时同步
+桌面端  ⇄  共享聊天记录（~/.strata/data/chats/*.json）
+                        ⇅  OpenAI 兼容 API
+本地引擎（131K 上下文）  +  ComfyUI  +  faster-whisper
+```
+
+### 快速开始
+
+依赖：Node.js（代理只用内置模块）；STT 可选 Python 3；生图可选 ComfyUI。
+
+```bash
+# 把 server.mjs 顶部的引擎地址 / API key 改成你的，然后：
+node server.mjs
+# 打开：
+#   http://<局域网IP>:18000  或  https://<局域网IP>:18443（首页有二维码）
+```
+
+Windows 下附带 `start-webui.cmd` 一键启动、`watchdog.ps1` 保活（引擎感知自动重启）与登录静默启动的 VBS。
+
+### 目录
+
+```
+server.mjs        零依赖代理：聊天 SSE、agent 工具循环、搜索/抓取/图片/语音端点、导出管线
+public/           前端（原生 JS，无构建步骤）、PWA Service Worker
+stt.py            faster-whisper 本地语音识别
+watchdog.ps1      保活 / 自动重启
+test-*.mjs        回归与回放测试（直接 node 运行）
+HANDOFF.md        完整开发记录与工程笔记（中文）
+```
+
+### 测试
+
+```bash
+node --check server.mjs
+node test-replay.mjs   # 对着活服务器端到端回放
+node test-fit.mjs      # 长会话上下文压缩
+node test-render.mjs   # markdown 渲染回归
+```
+
+---
+
+## License / 许可
+
+Personal project / 个人项目。
