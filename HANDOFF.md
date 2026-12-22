@@ -471,7 +471,7 @@ F:\Strata\node\node.exe --check public/sw.js
 ② 桌面端自动补丁（保守版：只改 index.html 引用行+开关+日志，目前默认 stock 手动切换）；
 ③ test-*.mjs 合并冒烟入口。现状桌面端=stock，补丁版在磁盘待命（desktop-rollback.ps1）。
 
-**2026-12-19 ׷�ӣ��ɾ��汸�ݣ�**������ `clean-snapshot` ��֧���¶����ύ 6705b6c��91 �ļ������ڶ�������search-config.json �� Exa key �ÿգ��޳� last-answer.txt��gen/��dev-log.*��dev-record-full.*��server.key����д��÷�֧ .gitignore����main ��֧����������ʷ�뱾�� key������Ӱ�졣���� `llm-webui-backup-2026-12-19.bundle` ���滻Ϊ�ɾ��棨1.29MB������ clean-snapshot��verify ͨ���������뷽ʽ���䣺`git clone <bundle> llm-webui`������������� search key �������� HTTPS ֤�飨server.key δ������
+**2026-12-19 追加（干净版备份）**：新增 `clean-snapshot` 分支（孤儿根提交 6705b6c，91 文件）用于对外打包：search-config.json 的 Exa key 置空，剔除 last-answer.txt、gen/、dev-log.*、dev-record-full.*、server.key（并写入该分支 .gitignore）。main 分支保留完整历史与本地 key，不受影响。桌面 `llm-webui-backup-2026-12-19.bundle` 已替换为干净版（1.29MB，仅含 clean-snapshot，verify 通过）；导入方式不变：`git clone <bundle> llm-webui`，导入后需自填 search key 并重生成 HTTPS 证书（server.key 未含）。
 
 **2026-12-21 追加（移动端空回答修复，devlog #26）**：移动端「埃及的五分钱大饼」两次空回答的根因：web_image 返回的 188KB 内嵌 base64 图被存入聊天记录并随追问完整重发，提示词达 148,051 tokens 超引擎上限 131,072（引擎不截断，直接 400）。两道防线失守：estTokens 按 1/4 字符估算 base64 低算约 3 倍；fitToContext 只裁 12 条以前的旧消息，短对话里的大图从未被裁。修复（server.mjs + public/app.js，已重启生效）：① web_image 大 base64 图存盘 gen/ 改短 /gen/ 链接（同 gen_image 模式）；② estTokens 长 base64 按约 1 token/字符计数；③ fitToContext 兜底：仍超限时最近工具结果也裁到 2000 字符；④ 前端失败时把报错文字写入消息。验证：原始数据（7 条消息、222,515 字符）回放 6.8s 返回完整 1292 字答案。已记录 devlog #26（devlog.html / dev-record-full.html / dev-log.md 同步）、主贴 s_7kea1fl6qbah。
 
