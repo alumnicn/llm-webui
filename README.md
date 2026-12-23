@@ -37,6 +37,14 @@ Desktop app  ⇄  shared chat store (~/.strata/data/chats/*.json)
 Local engine (e.g. llama.cpp-style server, context 131k)  +  ComfyUI  +  faster-whisper
 ```
 
+### Project Mindmap
+
+A bilingual (EN + 中文) overview of the whole project — goals, server, media, frontend, mobile/PWA and ops:
+
+![llm-webui project mindmap](mindmap.svg)
+
+*Regenerate with `node gen-mindmap.mjs` after changing the branch data in that script.*
+
 ### Quick start
 
 Requirements: Node.js (any the proxy uses only built-in modules), optional Python 3 for STT, optional ComfyUI for image generation.
@@ -108,6 +116,14 @@ node test-render.mjs   # markdown renderer regression suite
                         ⇅  OpenAI 兼容 API
 本地引擎（131K 上下文）  +  ComfyUI  +  faster-whisper
 ```
+
+### 项目脑图
+
+中英对照的全项目总览——目标、服务端、媒体、前端、移动/PWA、工程保障：
+
+![llm-webui 项目脑图](mindmap.svg)
+
+*改动 `gen-mindmap.mjs` 中的分支数据后，用 `node gen-mindmap.mjs` 重新生成。*
 
 ### 快速开始
 

@@ -1,54 +1,49 @@
-// Generates mindmap.svg: horizontal mind map of the llm-webui development
-// history. Pure string layout, no deps. Run: node gen-mindmap.mjs
+// Generates mindmap.svg: horizontal bilingual (EN+中文) mind map of the
+// llm-webui architecture & development history. Pure string layout, no deps.
+// Run: node gen-mindmap.mjs
 import fs from 'node:fs';
 
 const B = [
-  { t: "起点与目标", c: "#d97757", items: [
-    "手机/平板访问 Strata 桌面大模型（12-15 起步）",
-    "与桌面端共享 ~/.strata 聊天状态库，SSE 同步",
-    "零依赖 Node 代理 server.mjs，18000/18443 双端口",
-    "HTTPS 自签证书：麦克风权限要求安全上下文",
+  { t: "目标与起点 Goals", c: "#d97757", items: [
+    "手机/平板访问本地大模型 Local LLM on phone & tablet",
+    "与桌面共享聊天库 Shared chat store + SSE sync",
+    "零依赖 Node 代理 Zero-dep Node proxy · 18000/18443",
+    "HTTPS 自签+扫码 Self-signed TLS + QR onboarding",
   ] },
-  { t: "服务端能力", c: "#7c6bd9", items: [
-    "/api/chat SSE 流式 + 服务端 agent 工具循环",
-    "工具预算 12 次、forceFinal 收尾链、XML 泄漏判定",
-    "fitToContext 三级压缩防 131K 上下文超限",
-    "搜索改造：DDG+Bing → 维基并行 + 相关性打分",
-    "无密钥 → API 搜索 exa/tavily 多提供商可切换",
-    "LANGUAGE_HINT 纯中文输出、修语言漂移",
-    "/api/stt 本地语音：faster-whisper small CPU int8",
+  { t: "服务端 Server", c: "#7c6bd9", items: [
+    "SSE 流式 + agent 工具循环 SSE chat + server tool loop",
+    "工具预算 12 次、forceFinal 收尾 Tool budget & fallback chain",
+    "fitToContext 三级压缩 3-tier context compression guard",
+    "无密钥搜索+多提供商 Keyless search + API providers",
+    "LANGUAGE_HINT 纯中文 Pure-Chinese output guard",
+    "lib/ 模块化拆分 8 模块 Modular split into lib/ (12-24)",
   ] },
-  { t: "前端与体验", c: "#2f9e6e", items: [
-    "composer 对齐桌面版、按压反馈、空输入禁发",
-    "md() 渲染加固 + 26 个毒样本回归测试",
-    "大会话虚拟化：40 条批次 + 加载更早 + 滚动锚定",
-    "会话抽屉易用性：关闭按钮 / 删除确认 / 点外兜底",
+  { t: "媒体 Media", c: "#c46a9e", items: [
+    "抖音卡片解析 Douyin link cards · free, no API key",
+    "vidproxy 防防盗链代理 Referer-proof video proxy",
+    "GPU 转写 worker GPU ASR worker · fp16 / CPU int8",
+    "12s 视频 26s→1s 转写 12s clip: 26s → ~1s warm",
+    "图片搜索+ComfyUI 生图 Image search + local gen",
   ] },
-  { t: "移动端与 PWA", c: "#3b82c4", items: [
-    "手机抽屉 + 粘性顶栏 + 五图标顶栏（390 实测）",
-    "PWA：manifest + sw 网络优先离线壳 + 安装按钮",
-    "零依赖图标生成 make-icons.mjs",
-    "自签 CA /server.crt 下载安装 + 双二维码",
-    "Tailscale 外网 + 证书 SAN 自愈 + 防火墙修复",
+  { t: "前端 Frontend", c: "#2f9e6e", items: [
+    "聊天 UI 对齐桌面 Desktop-aligned chat UI",
+    "GFM 渲染+毒样本回归 GFM render + regression suite",
+    "大会话虚拟化 Virtualized long conversations",
+    "语音回退本机识别 Local STT fallback (Android)",
+    "回答导出长图/PDF Export answers to image / PDF",
   ] },
-  { t: "平板第一轮", c: "#c46a9e", items: [
-    "Kimi/Edge 图标不可见 → xlink:href 兼容",
-    "index/app.js GBK 乱码全量修复",
-    "横屏侧栏被压 64px → 覆盖回 268px",
-    "排版密度：行高 1.7、composer 净空 132px",
+  { t: "移动与 PWA Mobile & PWA", c: "#3b82c4", items: [
+    "PWA 离线壳+安装 Offline shell + install button",
+    "手机/平板双适配 Phone + tablet layouts",
+    "自签 CA 安装+双二维码 CA install + dual QR",
+    "Tailscale 外网访问 Off-LAN access via Tailscale",
   ] },
-  { t: "平板第二轮（真机）", c: "#b98a2f", items: [
-    "语音：任何厂商错误码都回退本机识别",
-    "manifest 按 UA 下发：平板自由旋转 / 手机锁竖屏",
-    "左栏可收起 + 显眼收起按钮",
-    "pwaChromeFallback：全屏收回华为外壳浏览器条",
-    "SW 版本 v7 与 bump 约定",
-  ] },
-  { t: "工程保障", c: "#5b6472", items: [
-    "watchdog 自动拉起 / 崩溃重启 / 离线停服",
-    "测试脚本矩阵：fit / replay / render / search",
-    "HANDOFF.md 交接文档随修复同步",
-    "路线图 ④ 会话管理 ⑤ 鉴权 token 明确推迟",
+  { t: "工程保障 Ops", c: "#5b6472", items: [
+    "watchdog 保活/引擎感知 Watchdog auto-restart, engine-aware",
+    "/api/health 健康+失败率 Health endpoint + fail-rate stats",
+    "smoke.mjs 冒烟测试 Endpoint smoke test (6 checks)",
+    "测试矩阵 fit/replay/render/search Test script matrix",
+    "双语 LICENSE+CHANGELOG Bilingual license & changelog",
   ] },
 ];
 
@@ -84,7 +79,7 @@ for (const g of groups) {
 // root box
 out.push(`<rect x="${ROOT_X}" y="${rootCY - 44}" width="${ROOT_W}" height="88" rx="18" fill="#1c2430"/>`);
 out.push(`<text x="${ROOT_X + ROOT_W / 2}" y="${rootCY - 8}" fill="#fff" font-size="21" font-weight="700" text-anchor="middle">llm-webui</text>`);
-out.push(`<text x="${ROOT_X + ROOT_W / 2}" y="${rootCY + 22}" fill="#cfd6e0" font-size="15" text-anchor="middle">Web 开发历程</text>`);
+out.push(`<text x="${ROOT_X + ROOT_W / 2}" y="${rootCY + 22}" fill="#cfd6e0" font-size="15" text-anchor="middle">架构与历程 Architecture</text>`);
 
 for (const g of groups) {
   const { br } = g;
