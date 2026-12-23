@@ -505,3 +505,38 @@ body.export-mode .st-msg__meta { display: none; }
   body.export-mode .tool-group, body.export-mode .html-strip { break-inside: avoid; }
   body.export-mode .st-bubble { break-inside: auto; }
 }
+
+/* ---------- Douyin video cards ----------
+   Pasted douyin.com links resolve (server-side, free) into an inline player:
+   a title bar, the video itself, an author/duration caption, and a fallback
+   link when the CDN refuses to embed. */
+.dy-card {
+  margin: 8px 0;
+  max-width: 420px;
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-r-md, 14px);
+  background: var(--st-surface, #fff);
+  overflow: hidden;
+}
+.dy-card__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.dy-card__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dy-card__status { flex: none; font-weight: 400; opacity: .6; }
+.dy-card__video { display: block; width: 100%; max-height: 480px; background: #000; }
+.dy-card__meta { padding: 6px 12px; font-size: 12px; opacity: .65; }
+.dy-card__fail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+.dy-card__fail a { flex: none; color: var(--st-accent-text, #0c8a60); text-decoration: none; }

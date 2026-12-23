@@ -471,6 +471,18 @@ const WEB_TOOLS = [
       },
     },
   },
+  {
+    type: 'function',
+    function: {
+      name: 'parse_douyin',
+      description: 'Parse a Douyin (抖音) video link or raw share text. Returns the video title, author, duration, cover image and a direct watermark-free video URL. Use it whenever the message contains a douyin.com / v.douyin.com / iesdouyin.com link.',
+      parameters: {
+        type: 'object',
+        properties: { url: { type: 'string', description: 'The Douyin link, or the raw share text containing it.' } },
+        required: ['url'],
+      },
+    },
+  },
 ];
 const TOOL_HINT = 'You have web tools: call web_search for recent events or facts you are not sure of, and web_fetch to open a page. Mention the URLs you used. Search with short keyword queries (a few key terms), not full sentences — results are far better on keywords. Be frugal with tools: a simple factual question usually needs at most 1-2 searches. There is a hard budget of 12 tool calls per question; once it is spent you must write the answer, so plan your searches. Do not repeat a search that already ran; if results look weak, rephrase once, then answer from what you have. When you have enough evidence, stop searching and write the answer. Images: when the answer benefits from showing something real (a place, landmark, product, person, dish), call web_image and embed 1-3 of the results inline as ![short description](image url) next to the relevant paragraph — web images first, they are fast. Call gen_image only for original illustrations the web does not have, or when the person explicitly asks for a drawing; embed the returned /gen/ path the same way. Images enrich the answer, never replace it, and the text stays in the user language.';
 // Guards against language drift (English words leaking into Chinese sentences,
@@ -1574,7 +1586,108 @@ async function webImages(query, limit = 6) {
 }
 
 /** Runs one tool call and returns { text (for the model), ui (for the chat UI). */
+// ---- Douyin (抖音) video parsing: free, no API key ----
+// Primary: the mobile share page (www.iesdouyin.com/share/video/<id>/) is
+// server-rendered and carries title, author, duration, cover and play URL in
+// its embedded JSON — a plain GET, no key, no JS rendering. Secondary: the
+// tikwm.com public API (free tier), which still works for some URL shapes.
+const DY_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+async function parseDouyin(input) {
+  const text = String(input == null ? '' : input);
+  const found = text.match(/https?:\/\/[^\s'"<>，。！？；：、）】」]+/gi) || [];
+  const url = found.find(u => /douyin\.com/i.test(u));
+  if (!url) return null;
+  let finalUrl = url;
+  const idOf = u => {
+    const m = u.match(/\/video\/(\d+)/) || u.match(/\/share\/video\/(\d+)/) || u.match(/modal_id=(\d+)/) || u.match(/\/note\/(\d+)/) || u.match(/\/(\d{15,})/);
+    return m ? m[1] : '';
+  };
+  let videoId = idOf(url);
+  // Resolve v.douyin.com short links to the canonical page first.
+  if (/v\.douyin\.com/i.test(url)) {
+    try {
+      const r = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(15000), headers: { 'user-agent': DY_UA } });
+      if (r.url) finalUrl = r.url;
+    } catch { /* keep the short link */ }
+  }
+  if (!videoId) videoId = idOf(finalUrl);
+  const result = { url: finalUrl, shortUrl: url, id: videoId, title: '', author: '', cover: '', play: '', music: '', duration: 0, source: 'none' };
+  const unesc = s => String(s).replace(/\\u002F/gi, '/').replace(/\\\//g, '/');
+  // Pull the first url_list entry of an object like "play_addr": {...,"url_list":["..."]}.
+  const pickUrl = (html, key) => {
+    const m = html.match(new RegExp('"' + key + '"\\s*:\\s*\\{[^]*?"url_list"\\s*:\\s*\\[\\s*"([^"]+)"'));
+    return m ? unesc(m[1]) : '';
+  };
+  // 1) Share page scrape (free, reliable): any Douyin video URL maps to its
+  // iesdouyin share page, which is server-rendered with the full item JSON.
+  const shareUrl = videoId ? `https://www.iesdouyin.com/share/video/${videoId}/` : '';
+  const pageCandidates = shareUrl && shareUrl !== finalUrl ? [shareUrl, finalUrl] : [finalUrl];
+  for (const pageUrl of pageCandidates) {
+    try {
+      const r = await fetch(pageUrl, {
+        redirect: 'follow', signal: AbortSignal.timeout(25000),
+        headers: { 'user-agent': DY_UA, 'accept-language': 'zh-CN,zh;q=0.9' },
+      });
+      const html = await r.text();
+      const dm = html.match(/"desc"\s*:\s*"([^"]*)"/);
+      const nm = html.match(/"nickname"\s*:\s*"([^"]*)"/);
+      const durm = html.match(/"duration"\s*:\s*(\d+)/);
+      const play = pickUrl(html, 'play_addr');
+      const cover = pickUrl(html, 'cover');
+      if (!play && !dm) continue;
+      if (dm && dm[1]) result.title = dm[1].trim();
+      if (nm && nm[1]) result.author = nm[1].trim();
+      if (durm) result.duration = Number(durm[1]) || 0;
+      if (cover) result.cover = cover;
+      if (play) {
+        // "playwm" is the watermarked feed URL; the same path with "play" is
+        // the watermark-free original.
+        result.play = play.replace('/playwm/', '/play/');
+      }
+      result.source = 'share-page';
+      if (result.play && result.title) break;
+    } catch { /* try the next candidate */ }
+  }
+  if (result.source === 'share-page') return result;
+  // 2) tikwm public API (free, no key): best-effort for URL shapes it accepts.
+  for (const tryUrl of (shareUrl ? [shareUrl, finalUrl] : [finalUrl])) {
+    try {
+      const r = await fetch('https://www.tikwm.com/api/?url=' + encodeURIComponent(tryUrl) + '&hd=1', {
+        signal: AbortSignal.timeout(25000), headers: { 'user-agent': FETCH_UA },
+      });
+      const j = await r.json();
+      const d = j && j.data;
+      if (j && j.code === 0 && d && (d.play || d.video)) {
+        result.title = String(d.title || '').trim() || result.title;
+        result.author = (d.author ? String(d.author.nickname || d.author.unique_id || '').trim() : '') || result.author;
+        result.cover = d.cover || d.origin_cover || result.cover;
+        result.play = d.play || d.video || result.play;
+        result.music = d.music_url || '';
+        result.duration = Number(d.duration) || result.duration;
+        result.source = 'tikwm';
+        if (!result.id) result.id = String(d.id || videoId || '');
+        return result;
+      }
+    } catch { /* next candidate */ }
+  }
+  return result;
+}
+
 async function runTool(name, args) {
+  if (name === 'parse_douyin') {
+    const raw = String(args.url || '').trim();
+    if (!raw) return { text: 'Empty input.', ui: { error: true } };
+    try {
+      const r = await parseDouyin(raw);
+      if (!r) return { text: 'No Douyin link found in the input.', ui: { error: true } };
+      if (!r.play && !r.title) return { text: `Could not parse the Douyin link ${r.url} (expired, region-locked, or blocked).`, ui: { douyin: r } };
+      const dur = r.duration ? `, ${Math.round(r.duration)}s` : '';
+      const text = `Douyin video${r.title ? ': "' + r.title + '"' : ''}${r.author ? ' by @' + r.author : ''}${dur}\nSource page: ${r.url}\nDirect video URL (watermark-free): ${r.play || '(unavailable)'}\nCover image: ${r.cover || '(none)'}`;
+      return { text, ui: { douyin: r } };
+    } catch (e) {
+      return { text: 'Douyin parse failed: ' + String((e && e.message) || e), ui: { error: true } };
+    }
+  }
   if (name === 'web_search') {
     const query = String(args.query || '').trim();
     if (!query) return { text: 'Empty query.', ui: { query, error: true } };
@@ -2061,6 +2174,22 @@ const handler = async (req, res) => {
       return;
     }
 
+    // Douyin video parse (free): ?url=<link or raw share text> -> {title, author,
+    // cover, play, duration, ...}. The chat UI calls this for pasted Douyin links.
+    if (req.method === 'GET' && url === '/api/douyin') {
+      const q = new URLSearchParams((req.url || '').split('?')[1] || '');
+      const target = (q.get('url') || '').trim();
+      if (!target) return json(res, 400, { error: 'url required' });
+      try {
+        const r = await parseDouyin(target);
+        if (!r) return json(res, 404, { error: 'no douyin link found' });
+        json(res, 200, r);
+      } catch (e) {
+        json(res, 502, { error: String((e && e.message) || e) });
+      }
+      return;
+    }
+
     // Remote images fetched through us: bypasses hotlink blocks and mixed-content issues.
     if (req.method === 'GET' && url === '/imgproxy') {
       const q = new URLSearchParams((req.url || '').split('?')[1] || '');
@@ -2075,6 +2204,55 @@ const handler = async (req, res) => {
           'content-type': r.headers.get('content-type') || 'image/jpeg',
           'cache-control': 'public, max-age=86400',
         });
+        if (r.body) {
+          const rd = r.body.getReader();
+          for (;;) {
+            const { done, value } = await rd.read();
+            if (done) break;
+            res.write(Buffer.from(value));
+          }
+        }
+        res.end();
+      } catch (e) {
+        if (!res.headersSent) json(res, 502, { error: String(e.message || e) });
+        else try { res.end(); } catch { }
+      }
+      return;
+    }
+
+    // Video bytes fetched through us (Douyin CDN): forwards Range so seeking
+    // works, and sidesteps referer/cookie quirks that make some CDNs fail
+    // inside <video>. Same streaming pattern as /imgproxy.
+    if (req.method === 'GET' && url === '/vidproxy') {
+      const q = new URLSearchParams((req.url || '').split('?')[1] || '');
+      const target = q.get('url') || '';
+      if (!/^https?:\/\//i.test(target)) return json(res, 400, { error: 'bad url' });
+      try {
+        // Follow redirects manually: the video CDN (openresty) applies
+        // referer-based rules that flip between accepts and 403s, and the
+        // most stable answer right now is no Referer at all, so none is sent.
+        const mkHeaders = () => {
+          const h = { 'user-agent': FETCH_UA };
+          if (req.headers.range) h.range = req.headers.range;
+          return h;
+        };
+        let hop = target, r = null;
+        for (let i = 0; i < 5; i++) {
+          r = await fetch(hop, { redirect: 'manual', signal: AbortSignal.timeout(30000), headers: mkHeaders() });
+          if (r.status >= 300 && r.status < 400 && r.headers.get('location')) {
+            hop = new URL(r.headers.get('location'), hop).href;
+            continue;
+          }
+          break;
+        }
+        const out = {
+          'content-type': r.headers.get('content-type') || 'video/mp4',
+          'cache-control': 'private, max-age=3600',
+          'accept-ranges': 'bytes',
+        };
+        const cl = r.headers.get('content-length'); if (cl) out['content-length'] = cl;
+        const cr = r.headers.get('content-range'); if (cr) out['content-range'] = cr;
+        res.writeHead(r.status, out);
         if (r.body) {
           const rd = r.body.getReader();
           for (;;) {

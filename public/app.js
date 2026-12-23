@@ -403,12 +403,26 @@ function md(src) {
   const codes = [];
   const svgs = [];
   const imgs = [];
+  const dys = [];
   const maths = [];
   const NULCH = String.fromCharCode(0);
   const pushImg = (alt, url) => {
     const u = String(url).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
     imgs.push(`<img class="mdimg" src="${u}" alt="${String(alt).replace(/"/g, "&quot;")}" loading="lazy" onerror="this.onerror=null;this.src='/imgproxy?url='+encodeURIComponent(this.src)">`);
     return NULCH + "I" + (imgs.length - 1) + NULCH;
+  };
+  // Pasted Douyin links become inline video cards: dyScan() resolves each URL
+  // once through the server's free parser and fills in the <video> (see below).
+  const pushDouyin = url => {
+    const u = String(url).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+    dys.push(
+      `<div class="dy-card" data-dy="${u}">` +
+      `<div class="dy-card__bar"><span class="dy-card__title">🎬 抖音视频</span><span class="dy-card__status">解析中…</span></div>` +
+      `<video class="dy-card__video" controls playsinline preload="metadata" referrerpolicy="no-referrer" hidden></video>` +
+      `<div class="dy-card__meta" hidden></div>` +
+      `<div class="dy-card__fail" hidden><span>无法内嵌播放，点右侧链接观看</span><a href="${u}" target="_blank" rel="noopener noreferrer">在抖音打开 ↗</a></div>` +
+      `</div>`);
+    return NULCH + "D" + (dys.length - 1) + NULCH;
   };
   // Code content bypasses the later esc(src2) pass (it is substituted back
   // after escaping), so escape it here — otherwise tags like <tool_call in a
@@ -449,6 +463,11 @@ function md(src) {
   src2 = src2.replace(/<svg[\s>/][\s\S]*?<\/svg>/gi, m => (/<svg[\s>/]/i.test(m) ? pushSvg(m) : m));
   // ![alt](url) renders as an image; remote URLs fall back to /imgproxy if hotlink-blocked
   src2 = src2.replace(/!\[([^\]\n]*)\]\((https?:\/\/[^\s)]+|\/gen\/[^\s)]+)\)/g, (_, alt, url) => pushImg(alt, url));
+  // Douyin links render as inline video cards. CJK punctuation is excluded from
+  // the match so share text like "复制打开抖音…https://v.douyin.com/abc/ 复制此链接"
+  // still yields a clean URL; runs after image extraction so ![..](..) links
+  // are already consumed as sentinels.
+  src2 = src2.replace(/https?:\/\/(?:[\w-]+\.)*(?:douyin|iesdouyin)\.com\/[^\s"'<>()\[\]{}`，。！？；：、）】」]+/gi, m => pushDouyin(m));
   src2 = src2.replace(/\$\$([\s\S]+?)\$\$/g, (_, t) => pushMath(t.trim(), true));
   src2 = src2.replace(/\\\[([\s\S]+?)\\\]/g, (_, t) => pushMath(t.trim(), true));
   src2 = src2.replace(/\\\(([\s\S]+?)\\\)/g, (_, t) => pushMath(t.trim(), false));
@@ -575,10 +594,11 @@ function md(src) {
     merged.push(e);
   }
   flush();
-  return merged.join("\n").replace(new RegExp(NULCH + "([CSIM])([0-9]+)" + NULCH, "g"), (_, k, n) => {
+  return merged.join("\n").replace(new RegExp(NULCH + "([CSIMD])([0-9]+)" + NULCH, "g"), (_, k, n) => {
     if (k === "C") return codes[+n];
     if (k === "S") return svgs[+n];
     if (k === "M") return renderMath(maths[+n]);
+    if (k === "D") return dys[+n];
     return imgs[+n];
   });
 }
@@ -597,6 +617,63 @@ function renderMath(m) {
 // ---------------- chat rendering ----------------
 const chatEl = $("chat");
 const chatScroll = $("chatScroll");
+
+// ---------------- Douyin cards ----------------
+// Pasted Douyin links resolve to inline videos. Each URL is fetched once per
+// page lifetime through the server's free parser (/api/douyin: tikwm + share
+// page fallback) and cached, so re-renders never re-hit the API.
+const DY_CACHE = new Map();
+function dyResolve(url) {
+  let p = DY_CACHE.get(url);
+  if (!p) {
+    p = fetch("api/douyin?url=" + encodeURIComponent(url), { cache: "no-store" })
+      .then(r => (r.ok ? r.json() : null)).catch(() => null);
+    DY_CACHE.set(url, p);
+  }
+  return p;
+}
+function dyScan() {
+  for (const card of chatEl.querySelectorAll(".dy-card:not(.dy-done)")) {
+    card.classList.add("dy-done");
+    const url = card.getAttribute("data-dy") || "";
+    const status = card.querySelector(".dy-card__status");
+    const titleEl = card.querySelector(".dy-card__title");
+    const video = card.querySelector(".dy-card__video");
+    const meta = card.querySelector(".dy-card__meta");
+    const fail = card.querySelector(".dy-card__fail");
+    dyResolve(url).then(r => {
+      if (!r || (!r.play && !r.title)) {
+        if (status) status.textContent = "解析失败";
+        if (fail) fail.hidden = false;
+        return;
+      }
+      if (r.title && titleEl) titleEl.textContent = "🎬 " + String(r.title).slice(0, 60);
+      if (status) status.remove();
+      const bits = [];
+      if (r.author) bits.push("@ " + r.author);
+      if (r.duration) { const d = Math.round(r.duration); bits.push(Math.floor(d / 60) + ":" + String(d % 60).padStart(2, "0")); }
+      if (bits.length && meta) { meta.textContent = bits.join(" · "); meta.hidden = false; }
+      if (video && r.play) {
+        video.hidden = false;
+        // Primary: through the server's /vidproxy, which controls the request
+        // headers (the Douyin CDN applies referer-based rules that reject the
+        // page origin). "_=" busts the browser cache for the proxy response.
+        // Fallback: the direct CDN URL with no referrer.
+        video.addEventListener("error", () => {
+          if (video.dataset.dyRetried) { video.hidden = true; if (fail) fail.hidden = false; return; }
+          video.dataset.dyRetried = "1";
+          video.src = r.play;
+        });
+        video.src = "vidproxy?url=" + encodeURIComponent(r.play) + "&_=" + Date.now();
+      } else if (fail) {
+        fail.hidden = false;
+      }
+    });
+  }
+}
+// Cards can appear through any render path (full rebuild, load-older, streaming
+// updates); watching added nodes covers them all without touching each call.
+new MutationObserver(() => dyScan()).observe(chatEl, { childList: true, subtree: true });
 
 // Decoded image sizes keyed by data URL. Re-renders (live sync, send
 // completion) rebuild <img> nodes; without a reserved aspect ratio every late
@@ -1056,6 +1133,16 @@ function markExportReady() {
     tasks.push(new Promise(res => {
       img.addEventListener("load", res, { once: true });
       img.addEventListener("error", res, { once: true });
+      setTimeout(res, 12000);
+    }));
+  }
+  // Douyin cards resolve asynchronously too; wait for their videos (or failure)
+  // so an exported share shows the frame, not the "解析中…" placeholder.
+  for (const v of chatEl.querySelectorAll("video.dy-card__video")) {
+    if (v.readyState >= 1) continue;
+    tasks.push(new Promise(res => {
+      v.addEventListener("loadeddata", res, { once: true });
+      v.addEventListener("error", res, { once: true });
       setTimeout(res, 12000);
     }));
   }
