@@ -39,11 +39,9 @@ Local engine (e.g. llama.cpp-style server, context 131k)  +  ComfyUI  +  faster-
 
 ### Project Mindmap
 
-A bilingual (EN + 中文) overview of the whole project — goals, server, media, frontend, mobile/PWA and ops:
+Full-project overview — goals, server, media, frontend, mobile/PWA and ops:
 
-![llm-webui project mindmap](mindmap.svg)
-
-*Regenerate with `node gen-mindmap.mjs` after changing the branch data in that script.*
+![llm-webui project mindmap](mindmap.en.svg)
 
 ### Quick start
 
@@ -119,11 +117,9 @@ node test-render.mjs   # markdown renderer regression suite
 
 ### 项目脑图
 
-中英对照的全项目总览——目标、服务端、媒体、前端、移动/PWA、工程保障：
+全项目总览——目标、服务端、媒体、前端、移动/PWA、工程保障：
 
-![llm-webui 项目脑图](mindmap.svg)
-
-*改动 `gen-mindmap.mjs` 中的分支数据后，用 `node gen-mindmap.mjs` 重新生成。*
+![llm-webui 项目脑图](mindmap.zh.svg)
 
 ### 快速开始
 
