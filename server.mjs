@@ -475,10 +475,13 @@ const WEB_TOOLS = [
     type: 'function',
     function: {
       name: 'parse_douyin',
-      description: 'Parse a Douyin (抖音) video link or raw share text. Returns the video title, author, duration, cover image and a direct watermark-free video URL. Use it whenever the message contains a douyin.com / v.douyin.com / iesdouyin.com link.',
+      description: 'Parse a Douyin (抖音) video link or raw share text. Returns the video title, author, duration, cover image, a direct watermark-free video URL, and (by default) a transcript of the spoken audio (口播文案) via local speech recognition. Use it whenever the message contains a douyin.com / v.douyin.com / iesdouyin.com link.',
       parameters: {
         type: 'object',
-        properties: { url: { type: 'string', description: 'The Douyin link, or the raw share text containing it.' } },
+        properties: {
+          url: { type: 'string', description: 'The Douyin link, or the raw share text containing it.' },
+          transcribe: { type: 'boolean', description: 'Also transcribe the spoken audio. Defaults to true; set false for metadata only (faster).' },
+        },
         required: ['url'],
       },
     },
@@ -1673,6 +1676,31 @@ async function parseDouyin(input) {
   return result;
 }
 
+// ---- Douyin spoken-audio transcription (free, local) ----
+// The watermark-free play URL's mp4 carries the speech track; faster-whisper
+// decodes mp4 via PyAV, so no ffmpeg extraction step is needed. Transcripts
+// are cached in memory per video id; the downloaded media is kept on disk so
+// repeat calls cost nothing.
+const DY_TR_CACHE = new Map(); // videoId -> {text, language}
+async function transcribeDouyin(r) {
+  const key = r.id || r.play;
+  if (!key || !r.play) return null;
+  const hit = DY_TR_CACHE.get(key);
+  if (hit) return hit;
+  let file = path.join(os.tmpdir(), `dyvid-${key.replace(/[^a-z0-9_-]/gi, '_')}.mp4`);
+  if (!fs.existsSync(file)) {
+    const resp = await fetch(r.play, { signal: AbortSignal.timeout(180000), headers: { 'user-agent': DY_UA } });
+    if (!resp.ok) throw new Error(`download http ${resp.status}`);
+    const buf = Buffer.from(await resp.arrayBuffer());
+    if (buf.length < 10000) throw new Error('download too small');
+    await fs.promises.writeFile(file, buf);
+  }
+  const out = await runStt(file, 'zh');
+  const tr = { text: String((out && out.text) || '').trim(), language: String((out && out.language) || '') };
+  DY_TR_CACHE.set(key, tr);
+  return tr;
+}
+
 async function runTool(name, args) {
   if (name === 'parse_douyin') {
     const raw = String(args.url || '').trim();
@@ -1682,7 +1710,20 @@ async function runTool(name, args) {
       if (!r) return { text: 'No Douyin link found in the input.', ui: { error: true } };
       if (!r.play && !r.title) return { text: `Could not parse the Douyin link ${r.url} (expired, region-locked, or blocked).`, ui: { douyin: r } };
       const dur = r.duration ? `, ${Math.round(r.duration)}s` : '';
-      const text = `Douyin video${r.title ? ': "' + r.title + '"' : ''}${r.author ? ' by @' + r.author : ''}${dur}\nSource page: ${r.url}\nDirect video URL (watermark-free): ${r.play || '(unavailable)'}\nCover image: ${r.cover || '(none)'}`;
+      let text = `Douyin video${r.title ? ': "' + r.title + '"' : ''}${r.author ? ' by @' + r.author : ''}${dur}\nSource page: ${r.url}\nDirect video URL (watermark-free): ${r.play || '(unavailable)'}\nCover image: ${r.cover || '(none)'}`;
+      // Spoken-audio transcript: local faster-whisper, free. Default on; skip
+      // only when explicitly disabled or the video is very long (>30 min).
+      if (args.transcribe !== false && r.play && r.duration <= 1800) {
+        try {
+          const tr = await transcribeDouyin(r);
+          if (tr && tr.text) {
+            r.transcript = tr;
+            text += `\nSpoken transcript (口播文案):\n${tr.text}`;
+          }
+        } catch (e) {
+          text += `\n(Transcription unavailable: ${String((e && e.message) || e)})`;
+        }
+      }
       return { text, ui: { douyin: r } };
     } catch (e) {
       return { text: 'Douyin parse failed: ' + String((e && e.message) || e), ui: { error: true } };
@@ -2183,6 +2224,15 @@ const handler = async (req, res) => {
       try {
         const r = await parseDouyin(target);
         if (!r) return json(res, 404, { error: 'no douyin link found' });
+        // &transcribe=1 also runs the local speech recognition on the audio
+        // track and returns the spoken transcript (口播文案).
+        if (q.has('transcribe')) {
+          try {
+            r.transcript = await transcribeDouyin(r);
+          } catch (e) {
+            r.transcriptError = String((e && e.message) || e);
+          }
+        }
         json(res, 200, r);
       } catch (e) {
         json(res, 502, { error: String((e && e.message) || e) });

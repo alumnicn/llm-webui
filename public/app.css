@@ -540,3 +540,23 @@ body.export-mode .st-msg__meta { display: none; }
   font-size: 13px;
 }
 .dy-card__fail a { flex: none; color: var(--st-accent-text, #0c8a60); text-decoration: none; }
+.dy-card__tr { border-top: 1px solid var(--st-line); font-size: 13px; }
+.dy-card__tr summary {
+  padding: 8px 12px;
+  cursor: pointer;
+  font-weight: 600;
+  opacity: .8;
+  user-select: none;
+  list-style: none;
+}
+.dy-card__tr summary::-webkit-details-marker { display: none; }
+.dy-card__tr summary::before { content: "▸ "; font-weight: 400; }
+.dy-card__tr[open] summary::before { content: "▾ "; }
+.dy-card__tr-text {
+  padding: 4px 12px 12px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  max-height: 220px;
+  overflow-y: auto;
+  opacity: .85;
+}

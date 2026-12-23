@@ -420,6 +420,7 @@ function md(src) {
       `<div class="dy-card__bar"><span class="dy-card__title">🎬 抖音视频</span><span class="dy-card__status">解析中…</span></div>` +
       `<video class="dy-card__video" controls playsinline preload="metadata" referrerpolicy="no-referrer" hidden></video>` +
       `<div class="dy-card__meta" hidden></div>` +
+      `<details class="dy-card__tr" hidden><summary>口播文案</summary><div class="dy-card__tr-text"></div></details>` +
       `<div class="dy-card__fail" hidden><span>无法内嵌播放，点右侧链接观看</span><a href="${u}" target="_blank" rel="noopener noreferrer">在抖音打开 ↗</a></div>` +
       `</div>`);
     return NULCH + "D" + (dys.length - 1) + NULCH;
@@ -632,6 +633,18 @@ function dyResolve(url) {
   }
   return p;
 }
+// Spoken-audio transcript (口播文案): same endpoint with &transcribe=1, which
+// runs local faster-whisper on the video's audio track. Cached per URL.
+const DY_TR_CACHE = new Map();
+function dyTranscribe(url) {
+  let p = DY_TR_CACHE.get(url);
+  if (!p) {
+    p = fetch("api/douyin?url=" + encodeURIComponent(url) + "&transcribe=1", { cache: "no-store" })
+      .then(r => (r.ok ? r.json() : null)).catch(() => null);
+    DY_TR_CACHE.set(url, p);
+  }
+  return p;
+}
 function dyScan() {
   for (const card of chatEl.querySelectorAll(".dy-card:not(.dy-done)")) {
     card.classList.add("dy-done");
@@ -667,6 +680,22 @@ function dyScan() {
         video.src = "vidproxy?url=" + encodeURIComponent(r.play) + "&_=" + Date.now();
       } else if (fail) {
         fail.hidden = false;
+      }
+      // Kick off the free local speech recognition on the audio track; the
+      // transcript lands in the collapsible block when ready (server caches it).
+      const trBox = card.querySelector(".dy-card__tr");
+      if (trBox && r.play && r.duration <= 1800) {
+        trBox.hidden = false;
+        const trSum = trBox.querySelector("summary");
+        if (trSum) trSum.textContent = "口播文案（转写中…）";
+        dyTranscribe(url).then(tr => {
+          const txt = tr && tr.transcript && tr.transcript.text ? String(tr.transcript.text) : "";
+          if (!trSum) return;
+          if (!txt) { trBox.hidden = true; return; }
+          const trBody = trBox.querySelector(".dy-card__tr-text");
+          if (trBody) trBody.textContent = txt;
+          trSum.textContent = "口播文案";
+        });
       }
     });
   }
