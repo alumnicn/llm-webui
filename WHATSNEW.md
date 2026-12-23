@@ -1,0 +1,62 @@
+# What's New / 最新动态
+
+> Latest release highlights, English first, Chinese second.
+> Full history: [CHANGELOG.md](CHANGELOG.md) / 完整历史见 [CHANGELOG.md](CHANGELOG.md)。
+
+## 2026-12-24 — Modularity & observability / 模块化与可观测性
+
+**EN**
+
+- `server.mjs` split into focused `lib/` modules — `util`, `stt`, `browser`, `export`, `search`, `images`, `douyin`, `tools`. Readability refactor only: identical behavior, verified line-by-line against the previous single file (2590 → 1226 lines in the entry point).
+- New `GET /api/health`: uptime, listening ports, and a rolling Douyin-parse failure rate over the last 20 attempts; the server logs a console warning when the recent failure rate reaches 50%, so a silently broken parser is noticed.
+- New `smoke.mjs`: one-command endpoint smoke test (`/`, `/api/health`, `/api/backends`, `/api/douyin`, `POST /api/stt` with a generated sine-wave WAV), with exit codes — run it after every change.
+
+**中文**
+
+- `server.mjs` 按域拆分为 `lib/` 模块——`util`、`stt`、`browser`、`export`、`search`、`images`、`douyin`、`tools`。只拆阅读性、行为不变，与拆分前的单文件逐行比对验证（入口 2590 → 1226 行）。
+- 新增 `GET /api/health`：运行时长、监听端口、抖音解析最近 20 次的滚动失败率；失败率 ≥50% 时服务端控制台告警，解析静默坏掉也能被发现。
+- 新增 `smoke.mjs`：一条命令的接口冒烟测试（`/`、`/api/health`、`/api/backends`、`/api/douyin`、`POST /api/stt` 自带生成正弦波 WAV），带退出码——改完服务先跑它。
+
+## 2026-12-23 — Free Douyin video parsing & local transcription / 免费抖音解析与本地转写
+
+**EN**
+
+- Douyin share links in chat render as cards (title, author, duration, cover) with an embedded player — parsing is completely free, no API key: the share page is scraped first, a public API as fallback; playback goes through a referer-proof `/vidproxy` that follows redirects and forwards HTTP Range so seeking works.
+- Spoken audio of Douyin videos is transcribed fully locally with faster-whisper: a resident GPU worker (CUDA fp16, automatic CPU int8 fallback) keeps the model warm, so a 12-second clip transcribes in about 1 second hot (was 26 seconds).
+- Cards fetch the transcript asynchronously and show it in a collapsible block; failures hide the block instead of breaking the card.
+
+**中文**
+
+- 聊天中的抖音链接自动渲染成卡片（标题、作者、时长、封面）并内嵌播放器——解析完全免费、无任何 API key：主路抓分享页、公共 API 兜底；播放经防防盗链的 `/vidproxy`（手动跟跳转、转发 Range，支持拖动进度条）。
+- 抖音口播转写完全本地：faster-whisper 常驻 GPU worker（CUDA fp16，异常自动回退 CPU int8）保温模型，12 秒视频热态约 1 秒出文本（改造前 26 秒）。
+- 卡片异步请求转写、折叠块展示；失败只隐藏该块，不影响卡片本身。
+
+## 2026-12-21 — Empty-answer fix / 空回答修复
+
+**EN**
+
+- Fixed mobile "empty bubble" answers: oversized inline base64 images are now stored on disk and referenced by short links; base64 token estimation corrected (≈1 token/char instead of ≈1/4); recent tool results are trimmed before the engine window is exceeded, so a single big image can no longer 400 the engine.
+
+**中文**
+
+- 修复移动端"空气泡"：大图存盘改短链接，不再内嵌 base64；base64 按约 1 token/字符估算（原低算约 3 倍）；超限时先裁剪最近工具结果——单张大图再也不会把引擎顶到 400。
+
+## 2026-12-18 — Image answers / 图文回复
+
+**EN**
+
+- `web_image` tool: keyless image search (Wikimedia Commons fallback) with a hotlink-proof proxy; `gen_image`: local ComfyUI generation with auto port detection, artifacts served from `/gen/`. Consecutive tool calls collapse into one "used N tools" bar.
+
+**中文**
+
+- 新增 `web_image`：无密钥图片搜索（Wikimedia Commons 兜底）+ 防盗链代理；`gen_image`：ComfyUI 本地生图、端口自动探测，产物经 `/gen/` 提供。连续工具调用合并为「使用了 N 个工具」折叠条。
+
+## 2026-12-15 → 12-17 — Foundations / 基础能力
+
+**EN**
+
+- Watchdog auto-restart (engine-aware); local faster-whisper STT fallback; keyless parallel web search (DuckDuckGo → Bing + Wikipedia) with relevance ranking and optional API providers; pure-Chinese output guard; GFM rendering and mobile layout polish; three-tier context compression.
+
+**中文**
+
+- 看门狗自动拉起（引擎感知）；本地 faster-whisper 语音识别兜底；无密钥并行搜索（DuckDuckGo→Bing + 维基百科）+ 相关度排序、可选 API 提供商；纯中文输出守卫；GFM 渲染与手机排版打磨；三级上下文压缩。

@@ -20,7 +20,7 @@ const handoff = `这个会话由原开发会话存档导入，继续 llm-webui �
 4. 上下文 400：server.mjs 的 fitToContext() 三级压缩（旧工具结果 1200 字/旧正文 2000 字上限、丢最旧工具组、再超 500/700 字；保留最近 12 条；预算 90K）。
 5. UI 美化与发送反馈。
 
-全量细节见 C:\\Users\\alumn\\Documents\\Strata\\Workspace\\llm-webui\\HANDOFF.md；存档 zip 在 llm-webui-backups\\llm-webui-project-2026-12-15.zip（不含 models/，首跑自动下载）。验证：node test-fit.mjs / test-fit2.mjs。`;
+全量细节见 milestones.html 时间线；存档 zip 在 llm-webui-backups 下（不含 models/，首跑自动下载）。验证：node test-fit.mjs / test-fit2.mjs。`;
 
 const session = {
   id: NEW_ID,

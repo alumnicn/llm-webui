@@ -10,6 +10,6 @@ if %errorlevel%==0 (
 )
 echo.
 echo   Desktop:  http://127.0.0.1:18000/
-echo   Phone:    http://192.168.31.135:18000/   (same Wi-Fi; IP may change)
+echo   Phone:    http://192.168.x.x:18000/   (same Wi-Fi; IP may change)
 echo.
 timeout /t 5 >nul

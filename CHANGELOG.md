@@ -1,0 +1,125 @@
+# Changelog / 更新日志
+
+All notable changes to this project, newest first. Each entry is bilingual: English first, Chinese second. Dates are local development days.
+
+本项目的重要变更记录，倒序排列。每条均为中英对照（英文在前）。日期为本地开发日。
+
+---
+
+## [2026-12-24]
+
+### EN
+
+- **Changed** — `server.mjs` split by domain into `lib/` modules (`util`, `stt`, `browser`, `export`, `search`, `images`, `douyin`, `tools`); readability refactor with identical behavior, verified line-by-line against the previous single file; `export {…}` re-exports keep the public surface unchanged.
+- **Added** — `GET /api/health` returning `{ ok, uptimeSec, port, tlsPort, douyin: { recent, fails, failRate } }`; rolling failure rate over the last 20 Douyin parses, console warning (10-minute throttle) when recent ≥5 attempts fail ≥50%.
+- **Added** — `smoke.mjs` endpoint smoke test (`/`, `/api/health`, `/api/backends`, `/api/douyin`, `POST /api/stt` with generated sine-wave WAV; `--stt` adds the full Douyin transcription chain); exit code 1 on failure. Verified 6/6 PASS.
+
+### 中文
+
+- **变更** — `server.mjs` 按域拆分为 `lib/` 模块（`util`、`stt`、`browser`、`export`、`search`、`images`、`douyin`、`tools`）；只拆阅读性、行为不变，与拆分前逐行比对验证；`export {…}` 再导出保持对外接口不变。
+- **新增** — `GET /api/health`，返回 `{ ok, uptimeSec, port, tlsPort, douyin: { recent, fails, failRate } }`；抖音解析最近 20 次滚动失败率，最近 ≥5 次且失败率 ≥50% 时控制台告警（10 分钟节流）。
+- **新增** — `smoke.mjs` 接口冒烟测试（`/`、`/api/health`、`/api/backends`、`/api/douyin`、`POST /api/stt` 自带生成正弦波 WAV；`--stt` 追加抖音整链转写），失败退出码 1。实测 6/6 通过。
+
+## [2026-12-23]
+
+### EN
+
+- **Added** — Free Douyin video parsing, no API key: `parse_douyin` tool + `GET /api/douyin`; primary path scrapes the share page (title/author/duration/cover/playback URL, watermark removed), public-API fallback, 302 resolution for short links.
+- **Added** — Chat cards for Douyin links (title + author + duration + embedded player), client-side per-URL caching; playback proxied via `/vidproxy` (manual redirect following, no Referer, Range forwarding for seeking) with CDN direct-connect fallback.
+- **Added** — Local ASR transcription of Douyin audio: `transcribe` parameter (on by default), transcript cached per video, ≤30-minute limit; faster-whisper GPU worker mode (`--serve`, stdin/stdout JSON lines) with serial queue scheduling, 15-minute idle recycle, warm-up, 3-failure fallback to one-shot mode; CUDA fp16 with automatic CPU int8 fallback.
+- **Improved** — Transcription speed for a 12-second clip: 26 s → 4 s cold / ~1 s warm.
+
+### 中文
+
+- **新增** — 抖音视频解析，完全免费无 API key：`parse_douyin` 工具 + `GET /api/douyin`；主路抓分享页（标题/作者/时长/封面/播放地址，`/playwm/`→`/play/` 去水印），公共 API 兜底，`v.douyin.com` 短链 302 解析。
+- **新增** — 聊天内抖音链接卡片（标题 + 作者 + 时长 + 内嵌播放器），客户端按 URL 缓存；播放经 `/vidproxy`（手动跟跳最多 5 次、不发 Referer、转发 Range 支持拖进度条），失败回退 CDN 直连。
+- **新增** — 抖音口播本地转写：`transcribe` 参数（默认开），按视频 id 缓存，≤30 分钟才转写；faster-whisper 常驻 worker 模式（`--serve`，stdin/stdout JSON 行协议），串行队列调度、闲置 15 分钟回收、启动预热、连续 3 次失败回退一次性模式；CUDA fp16 异常自动回退 CPU int8。
+- **优化** — 转写提速：12 秒视频 26 秒 → 冷 4 秒 / 热约 1 秒。
+
+## [2026-12-21]
+
+### EN
+
+- **Fixed** — Empty answers on mobile (#26): a 188 KB inline base64 image stored in chat history pushed prompts to 148,051 tokens, over the engine's 131,072 limit → engine 400 and empty bubbles. Base64 token estimation corrected (≈1 token/char); oversized images stored to `gen/` and referenced by short links; on overflow the most recent tool results are trimmed to 2000 chars; frontend writes error text instead of failing silently. Replay of the original data returned a full answer in 6.8 s.
+
+### 中文
+
+- **修复** — 移动端空回答（#26）：188 KB 内嵌 base64 图存入聊天记录并随追问重发，提示词 148,051 tokens 超引擎上限 131,072 → 引擎 400、空气泡。base64 按约 1 token/字符估算；大图存盘 `gen/` 改短链接；超限时最近工具结果裁到 2000 字符；前端失败写入报错文字。原始数据回放 6.8 秒返回完整答案。
+
+## [2026-12-18]
+
+### EN
+
+- **Added** — Image answers: `web_image` (image search with Wikimedia Commons keyless fallback) and `gen_image` (ComfyUI Z-Image-Turbo, port scan 8189/8188, artifacts in `gen/`); `/imgproxy` hotlink bypass; frontend renders `![alt](url)` with automatic fallback.
+- **Added** — Tool-call collapsing: consecutive calls merge into a "used N tools" bar with per-type labels.
+- **Added** — `/api/*` request logging (method/path/source IP) to diagnose "phone sends but no reply" reports (#25: stale HTTPS cert after regeneration).
+
+### 中文
+
+- **新增** — 图文回复：`web_image`（图片搜索，Wikimedia Commons 无密钥兜底）与 `gen_image`（ComfyUI Z-Image-Turbo，端口扫描 8189/8188，产物存 `gen/`）；`/imgproxy` 绕防盗链；前端 `![alt](url)` 渲染、加载失败自动回退。
+- **新增** — 工具调用折叠条：连续调用合并为「使用了 N 个工具」，标签按类型区分。
+- **新增** — `/api/*` 请求日志（方法/路径/来源 IP），用于排查"手机发送无回复"（#25：证书重生成后旧标签页连接失效）。
+
+## [2026-12-16 → 12-17]
+
+### EN
+
+- **Fixed** — Over-searching: hard budget of 12 tool calls per turn with automatic wrap-up; fallback chain: forced final answer → tool-less retry → XML leak guard.
+- **Added** — Keyless search rework: DuckDuckGo → Bing fallback + parallel Wikipedia full-text search; relevance ranking (title hit 3 pts, body 1 pt); descriptive user agent to avoid rate limits. Optional free API providers: Tavily (~1000 calls/month, verified), Brave (card required), Exa (current default, best results), Perplexity, DeepSeek.
+- **Added** — `LANGUAGE_HINT` injected into every request for pure-Chinese output (full-width punctuation, localized place names; proper nouns/URLs/code kept as-is).
+- **Improved** — Markdown rendering: GFM tables, long-token overflow guard, bare-link autolinking; mobile layout alignment with the desktop app.
+
+### 中文
+
+- **修复** — 过度搜索：工具调用硬预算 12 次、到顶自动收尾；兜底链：强制收尾 → 无工具重试 → XML 防漏屏。
+- **新增** — 无密钥搜索改造：DuckDuckGo→Bing 兜底 + 维基百科双路并行；相关度排序（标题命中 3 分、正文 1 分）；描述性 UA 防限流。可选免费 API：Tavily（约 1000 次/月，已验证）、Brave（需绑卡）、Exa（当前默认，实测最佳）、Perplexity、DeepSeek。
+- **新增** — `LANGUAGE_HINT` 注入所有请求，纯中文输出（全角标点、地名中文化；专名/网址/代码保留原文）。
+- **优化** — Markdown 渲染：GFM 表格、长 token 溢出守卫、裸链接识别；手机排版对齐桌面版。
+
+## [2026-12-15]
+
+### EN
+
+- **Added** — Watchdog: auto-restart on crash, graceful stop when the engine is offline for 120 s, silent login launch.
+- **Added** — Local speech recognition: faster-whisper fallback when the browser's Web Speech API can't reach the cloud (Android).
+- **Fixed** — Search cut off mid-answer: tool-round cap raised 6 → 10, final round forces a written answer.
+- **Fixed** — Context-overflow 400s: three-tier automatic compression (90K token budget).
+- **Improved** — UI aligned with the desktop app; press feedback on the send button.
+
+### 中文
+
+- **新增** — 看门狗：崩溃自动拉起；引擎离线 120 秒自动停；登录静默启动。
+- **新增** — 本地语音识别：浏览器 Web Speech API 连不上云端（安卓）时回退 faster-whisper。
+- **修复** — 搜索中断：工具轮上限 6→10，最终轮强制写出答案。
+- **修复** — 上下文超限 400：三级自动压缩（预算 90K token）。
+- **优化** — 界面对齐桌面版；发送按钮按压反馈。
+
+## [2026-12-14]
+
+### EN
+
+- **Changed** — Full UI rebuild reusing the desktop app's UI kit; shared chat history with live rename/delete sync (SSE); Ollama integration removed.
+
+### 中文
+
+- **变更** — 界面全面重做，复用桌面端 UI kit；与桌面共享聊天记录、重命名/删除实时同步；移除 Ollama 集成。
+
+## [2026-12-13]
+
+### EN
+
+- **Added** — HTTPS and QR-code onboarding: scan to open on a phone (camera/mic require HTTPS).
+
+### 中文
+
+- **新增** — HTTPS 与扫码接入：手机扫码即用（摄像头/麦克风需要 HTTPS）。
+
+## [2026-12-12]
+
+### EN
+
+- **Added** — Project started: zero-dependency Node proxy from scratch, wired to the local engine on port 18500.
+
+### 中文
+
+- **新增** — 立项：零依赖 Node 代理从零搭建，接入本地引擎（端口 18500）。

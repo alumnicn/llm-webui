@@ -195,7 +195,7 @@ function newSession() {
   session = {
     id: genId("w_"), title: "", defaultTitle: false,
     createdAt: now, updatedAt: now, messages: [],
-    workspace: "C:\\Users\\alumn\\Documents\\Strata\\Workspace",
+    workspace: "C:\\Users\\you\\Documents\\Strata\\Workspace",
     tokensIn: 0, tokensOut: 0,
     preferences: { mode: "bypass", thinking: effortOpts().def, thinkingBudget: 0 },
     lastReadAt: now, statsAvailable: true,
