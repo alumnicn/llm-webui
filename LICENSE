@@ -1,0 +1,92 @@
+Personal Testing Use License / 个人测试使用许可
+
+Copyright (c) 2026 the llm-webui authors. All rights reserved.
+版权所有，保留所有权利。
+
+================================================================
+ENGLISH
+================================================================
+
+1. PURPOSE
+   This project is published as a personal, self-hosted experiment: a
+   zero-dependency web UI for a local LLM engine. It is shared for
+   personal study, testing, and evaluation — it is not a maintained
+   product and carries no service-level commitment.
+
+2. PERMITTED USE
+   You are allowed to:
+   - Use this software for personal, non-commercial purposes, on your
+     own devices and local network;
+   - Read the source code for study and learning;
+   - Modify the software for your own private use.
+
+3. RESTRICTIONS
+   Unless explicit permission is obtained from the author, you are NOT
+   allowed to:
+   - Use this software, or any modified version, for commercial
+     purposes, including as part of a product, service, or monetized
+     platform;
+   - Host it as a public service (website, API, or application) that
+     third parties rely on;
+   - Redistribute, re-publish, or re-upload this software or any
+     substantial part of it;
+   - Remove or alter this license notice from the files.
+
+4. DISCLAIMER OF WARRANTY
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+   EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+   NON-INFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
+   BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+   ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+   CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   SOFTWARE.
+
+5. ASSUMPTION OF RISK; NO SUPPORT
+   You run this software entirely at your own risk and are solely
+   responsible for your data, hardware, and environment. No support,
+   maintenance, or compatibility guarantee is offered: features,
+   behavior, and APIs may change at any time without notice. This
+   project is not intended for mission-critical or life-safety uses.
+
+6. THIRD-PARTY COMPONENTS
+   Bundled or referenced third-party assets (fonts, libraries, models,
+   search providers) remain subject to their own terms.
+
+================================================================
+中文
+================================================================
+
+1. 用途定位
+   本项目为个人自托管实验：一个面向本地大模型引擎的零依赖 Web UI。
+   公开的目的仅供个人学习、测试与评估——它不是被维护的产品，也不
+   承担任何服务级别承诺。
+
+2. 允许的使用
+   你可以：
+   - 在个人非商业用途中使用本软件（限自己的设备与局域网）；
+   - 阅读源码用于学习与研究；
+   - 为自己的私人用途修改本软件。
+
+3. 限制
+   除非获得作者的明确许可，你不得：
+   - 将本软件或其任何修改版本用于商业目的，包括作为产品、服务或
+     盈利平台的一部分；
+   - 将其作为公共服务托管（网站、API 或应用）供第三方依赖；
+   - 重新分发、转载或重新发布本软件或其任何实质部分；
+   - 删除或修改文件中的本许可声明。
+
+4. 免责声明
+   本软件按"现状"提供，不作任何明示或暗示的担保，包括但不限于适
+   销性、特定用途适用性与不侵权的担保。在任何情况下，作者或版权
+   持有人均不对任何索赔、损害或其他责任负责——无论由合同、侵权或
+   其他原因引起，也无论由软件的使用、其他交易引起或与之相关。
+
+5. 风险自担；无支持承诺
+   运行本软件的风险由你完全自担；数据、硬件与环境由你自行负责。
+   不提供支持、维护或兼容性保证：功能、行为与接口可能随时变更，
+   恕不另行通知。本项目不适用于关键任务或生命攸关的场景。
+
+6. 第三方组件
+   随附或引用的第三方素材（字体、库、模型、搜索提供商等）仍受其
+   各自条款约束。

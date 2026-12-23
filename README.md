@@ -150,4 +150,7 @@ node test-render.mjs   # markdown 渲染回归
 
 ## License / 许可
 
-Personal project / 个人项目。
+See [LICENSE](LICENSE) — personal testing use, all rights reserved.
+
+- **EN**: This project is shared for **personal study, testing, and evaluation only** — no commercial use, public hosting, or redistribution without permission. The software is provided **"AS IS"**, without warranty of any kind; you run it at your own risk, and no support or compatibility guarantee is offered.
+- **中文**：本项目**仅供个人学习、测试与评估使用**——未经许可不得商用、公开托管或再分发。软件按**"现状"（AS IS）**提供，不作任何担保；运行风险由使用者自担，不提供支持或兼容性保证。
