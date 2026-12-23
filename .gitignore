@@ -2,6 +2,9 @@ models/
 *.log
 sanitize-github.patch
 
+__pycache__/
+stt-*.txt
+
 last-answer.txt
 gen/
 dev-log.*

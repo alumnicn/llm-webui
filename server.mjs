@@ -357,9 +357,9 @@ function json(res, code, obj) {
   res.end(JSON.stringify(obj));
 }
 
-// Run stt.py (faster-whisper) on a temp audio file. stdio goes to temp files
-// instead of pipes so this works under the sandbox too. Resolves {text, language}.
-function runStt(file, lang) {
+// One-shot stt.py fallback. stdio goes to temp files instead of pipes so this
+// works under the sandbox too. Resolves {text, language}.
+function runSttOnce(file, lang) {
   return new Promise((resolve, reject) => {
     const py = process.env.STRATA_STT_PY || 'python';
     const outFile = file + '.out', errFile = file + '.err';
@@ -383,6 +383,108 @@ function runStt(file, lang) {
       });
     });
   });
+}
+
+// ---- Resident STT worker ----------------------------------------------------
+// faster-whisper model load costs seconds and the GPU init more; keep one
+// `python stt.py --serve` process alive and hand it jobs over stdin lines.
+// Jobs are serialized (one GPU). Idle worker is killed after 15 min. If the
+// worker misbehaves repeatedly we fall back to one-shot runSttOnce().
+let sttWorker = null;   // {child, buf, waiting: [], errTail: []}
+let sttFails = 0;
+let sttQueue = Promise.resolve();
+let sttIdleTimer = null;
+
+function sttSpawn() {
+  const py = process.env.STRATA_STT_PY || 'python';
+  const child = spawn(py, [path.join(__dirname, 'stt.py'), '--serve'],
+    { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+  const w = { child, buf: '', waiting: [], errTail: [] };
+  child.stdout.on('data', (d) => {
+    w.buf += d.toString('utf8');
+    let i;
+    while ((i = w.buf.indexOf('\n')) >= 0) {
+      const line = w.buf.slice(0, i);
+      w.buf = w.buf.slice(i + 1);
+      if (!line.trim()) continue;
+      let obj;
+      try { obj = JSON.parse(line); } catch (e) {
+        const j = w.waiting.shift();
+        if (j) j.fail(e);
+        continue;
+      }
+      if (obj && obj.ready) continue; // startup handshake, not a job result
+      const job = w.waiting.shift();
+      if (job) job.resolve(obj);
+    }
+  });
+  child.stderr.on('data', (d) => {
+    w.errTail.push(d.toString('utf8'));
+    if (w.errTail.length > 8) w.errTail.shift();
+  });
+  const die = (err) => {
+    for (const job of w.waiting.splice(0)) job.fail(err);
+    if (sttWorker === w) sttWorker = null;
+  };
+  child.on('error', (e) => { sttFails++; die(e); });
+  child.on('close', () => die(new Error('stt worker exited')));
+  return w;
+}
+
+function sttJob(file, lang) {
+  return new Promise((resolve, reject) => {
+    if (!sttWorker || sttWorker.child.exitCode !== null) sttWorker = sttSpawn();
+    const w = sttWorker;
+    const job = {
+      resolve: (out) => {
+        clearTimeout(timer);
+        sttFails = 0;
+        sttIdle();
+        if (out && out.error) reject(new Error(out.error)); else resolve(out);
+      },
+      fail: (e) => {
+        clearTimeout(timer);
+        sttFails++;
+        const tail = w.errTail.filter(Boolean).slice(-3).join(' ').trim();
+        reject(new Error(tail ? `${e.message || e}: ${tail}` : (e.message || String(e))));
+      },
+    };
+    const timer = setTimeout(() => {
+      const ix = w.waiting.indexOf(job);
+      if (ix >= 0) w.waiting.splice(ix, 1);
+      try { w.child.kill(); } catch { /* already dead */ }
+      if (sttWorker === w) sttWorker = null;
+      reject(new Error('stt timeout (10 min)'));
+    }, 600000);
+    w.waiting.push(job);
+    try {
+      w.child.stdin.write(JSON.stringify({ file, lang: lang || 'zh' }) + '\n');
+    } catch (e) {
+      const ix = w.waiting.indexOf(job);
+      if (ix >= 0) w.waiting.splice(ix, 1);
+      clearTimeout(timer);
+      reject(e);
+    }
+  });
+}
+
+function sttIdle() {
+  clearTimeout(sttIdleTimer);
+  sttIdleTimer = setTimeout(() => {
+    try { sttWorker && sttWorker.child.kill(); } catch { /* already dead */ }
+    sttWorker = null;
+  }, 15 * 60 * 1000);
+}
+
+// Queue-serialized entry point used by the rest of the server.
+function runStt(file, lang) {
+  sttQueue = sttQueue.then(async () => {
+    if (sttFails < 3) {
+      try { return await sttJob(file, lang); } catch { /* fall through */ }
+    }
+    return runSttOnce(file, lang);
+  });
+  return sttQueue;
 }
 
 function lanAddresses() {
@@ -2464,6 +2566,10 @@ const handler = async (req, res) => {
 
 const server = http.createServer(handler);
 if (process.env.WEBUI_NO_LISTEN !== '1') server.listen(PORT, HOST);
+
+// Pre-warm the STT worker shortly after boot so the first transcription
+// doesn't pay the python-start + model-load cost. Idle worker is reaped later.
+setTimeout(() => { try { sttSpawn(); } catch { /* fallback spawns on demand */ } }, 4000);
 
 if (ensureTlsCert()) {
   try {
