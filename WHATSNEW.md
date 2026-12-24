@@ -3,6 +3,20 @@
 > Latest release highlights, English first, Chinese second.
 > Full history: [CHANGELOG.md](CHANGELOG.md) / 完整历史见 [CHANGELOG.md](CHANGELOG.md)。
 
+## 2026-12-24 — Daily data backup & parser regression tests / 数据每日备份与解析器回归测试
+
+**EN**
+
+- Your chat history is now backed up automatically: `~/.strata/data` (chats, memory, uploads) is snapshotted to `~/.strata/data/backup/<date>/` on boot and every 6 hours; only changed files are re-copied within the same day and the 7 most recent daily snapshots are kept. Backup status is visible in `/api/health`; run a manual pass with `node server.mjs --backup-now`.
+- New offline regression tests for the Douyin/Xiaohongshu scrapers (`test-parsers.mjs`, 25 assertions, no network needed) — and they immediately paid off: two latent bugs found and fixed (undecoded `\uXXXX` titles on Douyin share pages; an XHS duration fallback).
+- Repo housekeeping: 17 throwaway diagnostic scripts removed; the reusable test suites and tool scripts stay.
+
+**中文**
+
+- 聊天记录现在自动备份：`~/.strata/data`（聊天、记忆、上传）在启动后及每 6 小时快照到 `~/.strata/data/backup/<日期>/`；同一天内只重拷变更文件，保留最近 7 天快照。备份状态可在 `/api/health` 查看；手动执行 `node server.mjs --backup-now`。
+- 抖音/小红书解析器新增离线回归测试（`test-parsers.mjs`，25 项断言，无需联网）——上线即见效：揪出并修复两个潜在 bug（抖音分享页 `\uXXXX` 转义标题未解码；小红书时长缺少 stream 字段时的回退）。
+- 仓库清理：移除 17 个一次性诊断脚本；保留可复用测试套件与工具脚本。
+
 ## 2026-12-24 — Xiaohongshu video parsing & transcription / 小红书视频解析与口播转写
 
 **EN**

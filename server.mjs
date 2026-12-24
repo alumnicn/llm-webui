@@ -25,6 +25,7 @@ import { parseDouyin, transcribeDouyin, douyinStats } from './lib/douyin.mjs';
 import { parseXhs, transcribeXhs, xhsStats } from './lib/xhs.mjs';
 import { runTool } from './lib/tools.mjs';
 import { tokens as memTokens, recall as memRecall } from './lib/memory.mjs';
+import { backupChats, backupStats, scheduleBackup } from './lib/backup.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(__dirname, 'public');
 const PORT = Number(process.env.PORT || 18000);
@@ -1011,9 +1012,10 @@ const handler = async (req, res) => {
     }
 
     // Health/monitoring endpoint: process uptime plus Douyin parse stats
-    // (recent failure rate over a rolling window of attempts).
+    // (recent failure rate over a rolling window of attempts) plus the
+    // daily-data backup status (lib/backup.mjs).
     if (req.method === 'GET' && url === '/api/health') {
-      json(res, 200, { ok: true, uptimeSec: Math.round(process.uptime()), port: PORT, tlsPort, douyin: douyinStats(), xhs: xhsStats() });
+      json(res, 200, { ok: true, uptimeSec: Math.round(process.uptime()), port: PORT, tlsPort, douyin: douyinStats(), xhs: xhsStats(), backup: backupStats() });
       return;
     }
 
@@ -1291,11 +1293,24 @@ const handler = async (req, res) => {
 };
 
 const server = http.createServer(handler);
+
+// --backup-now: run one backup pass and exit (no listening). Used for
+// manual/scheduled runs outside the server process.
+if (process.argv.includes('--backup-now')) {
+  const s = backupChats();
+  console.log('[backup-now] ' + JSON.stringify(s));
+  process.exit(s.lastOk ? 0 : 1);
+}
+
 if (process.env.WEBUI_NO_LISTEN !== '1') server.listen(PORT, HOST);
 
 // Pre-warm the STT worker shortly after boot so the first transcription
 // doesn't pay the python-start + model-load cost. Idle worker is reaped later.
 setTimeout(() => { try { sttSpawn(); } catch { /* fallback spawns on demand */ } }, 4000);
+
+// Daily data backup (chats/memory/uploads): first pass 30 s after boot,
+// then every 6 h; same-day reruns copy only changed files.
+if (process.env.WEBUI_NO_LISTEN !== '1') scheduleBackup();
 
 if (ensureTlsCert()) {
   try {

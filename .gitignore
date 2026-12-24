@@ -5,6 +5,7 @@ sanitize-github.patch
 __pycache__/
 stt-*.txt
 
+sanitize-github.patch.bak
 last-answer.txt
 gen/
 dev-log.*

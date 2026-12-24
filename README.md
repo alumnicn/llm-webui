@@ -62,7 +62,7 @@ On Windows the repo ships `start-webui.cmd`, a `watchdog.ps1` (auto-restart, eng
 
 ```
 server.mjs        zero-dependency proxy: chat SSE, agent tool loop, TLS/startup, discovery, export re-exports
-lib/              domain modules split out of the proxy: util, stt, browser, export, search, images, douyin, xhs, tools, memory
+lib/              domain modules split out of the proxy: util, stt, browser, export, search, images, douyin, xhs, tools, memory, backup
 public/           web app (vanilla JS, no build step), PWA service worker
 stt.py            faster-whisper local STT (GPU worker mode: python stt.py --serve)
 watchdog.ps1      keep-alive / auto-restart
@@ -76,10 +76,10 @@ HANDOFF.en.md     handoff document — condensed engineering notes (English)
 
 ```bash
 node --check server.mjs
-node smoke.mjs      # endpoint smoke test — run this first
-node test-replay.mjs   # end-to-end replay against a live server
-node test-fit.mjs      # long-conversation context compression
-node test-render.mjs   # markdown renderer regression suite
+node smoke.mjs          # endpoint smoke test — run this first
+node test-parsers.mjs   # offline parser regression (Douyin/XHS fixtures, no network)
+node test-render.mjs    # markdown renderer regression suite
+node test-keyed.mjs     # search provider wiring test
 ```
 
 ---
@@ -142,7 +142,7 @@ Windows 下附带 `start-webui.cmd` 一键启动、`watchdog.ps1` 保活（引�
 
 ```
 server.mjs        零依赖代理：聊天 SSE、agent 工具循环、TLS/启动、发现与后端探测、导出再导出
-lib/              从代理拆出的领域模块：util、stt、browser、export、search、images、douyin、xhs、tools、memory
+lib/              从代理拆出的领域模块：util、stt、browser、export、search、images、douyin、xhs、tools、memory、backup
 public/           前端（原生 JS，无构建步骤）、PWA Service Worker
 stt.py            faster-whisper 本地语音识别（GPU 常驻模式：python stt.py --serve）
 watchdog.ps1      保活 / 自动重启
@@ -156,10 +156,10 @@ HANDOFF.en.md     交接文档——工程要点简版（英文）
 
 ```bash
 node --check server.mjs
-node smoke.mjs      # 接口冒烟测试——先跑这个
-node test-replay.mjs   # 对着活服务器端到端回放
-node test-fit.mjs      # 长会话上下文压缩
-node test-render.mjs   # markdown 渲染回归
+node smoke.mjs          # 接口冒烟测试——先跑这个
+node test-parsers.mjs   # 解析器离线回归（抖音/小红书 fixture，不联网）
+node test-render.mjs    # markdown 渲染回归
+node test-keyed.mjs     # 搜索提供商接线测试
 ```
 
 ---

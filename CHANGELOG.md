@@ -14,6 +14,9 @@ All notable changes to this project, newest first. Each entry is bilingual: Engl
 - **Added** — Xiaohongshu spoken-audio transcription: `transcribe` parameter (default on, ≤30 min), downloads via the signed URL with automatic fallback to the unsigned backup, decoded by local faster-whisper, cached per note id; rolling failure stats exposed via `GET /api/health` (`xhs` block).
 - **Added** — Chat cards for `xhslink.com` / `xiaohongshu.com` links: same inline-player card as Douyin (📕 title bar, `/vidproxy` playback, collapsible transcript, "open in Xiaohongshu" fallback), resolved through `/api/xhs`.
 - **Verified** — Real link parsed end-to-end (title / author / 182s duration); transcript of 1038 characters produced; the live model invoked `parse_xhs` autonomously in chat; `smoke.mjs` PASS.
+- **Added** — Daily data backup (`lib/backup.mjs`): `~/.strata/data` (chats, memory, uploads, state files) snapshotted to `~/.strata/data/backup/<date>/` on boot + every 6 h; same-day reruns copy only changed files; 7 daily snapshots kept, older ones pruned; status exposed via `GET /api/health` (`backup` block); manual pass via `node server.mjs --backup-now`.
+- **Added** — Offline parser regression tests (`test-parsers.mjs`, 25 assertions): fixture-based `fetch` mock exercises `extractStateJson`, `findNote`, `parseXhs` and `parseDouyin` without network. Two latent bugs found and fixed by these tests: Douyin share-page titles/authors with `\uXXXX` escapes were not decoded; XHS duration now also falls back to `media.duration` when the stream entry omits it.
+- **Removed** — 17 throwaway diagnostic/one-off scripts from the repo root (calibrate, est-size, imgtest, e2e, import-session, test-bing/fit/fit2/realgm-timeout/replay/search/search2/wiki×5); the reusable suites (`smoke`, `test-render`, `test-keyed`) and tool scripts stay. The sync leak whitelist is now empty.
 
 ### 中文
 
@@ -21,6 +24,9 @@ All notable changes to this project, newest first. Each entry is bilingual: Engl
 - **新增** — 小红书口播转写：`transcribe` 参数（默认开，≤30 分钟），下载优先签名地址、失败自动切无签名备用地址，本地 faster-whisper 识别，按笔记 id 缓存；滚动失败率统计进 `GET /api/health`（`xhs` 块）。
 - **新增** — 聊天内 `xhslink.com` / `xiaohongshu.com` 链接卡片：与抖音同款内嵌播放器卡片（📕 标题栏、经 `/vidproxy` 播放、口播文案折叠块、"在小红书打开"回退），解析走 `/api/xhs`。
 - **验证** — 真实链接端到端解析（标题/作者/182 秒时长）；转写 1038 字口播文案；活模型在对话中自主调用 `parse_xhs` 成功；`smoke.mjs` 通过。
+- **新增** — 数据每日备份（`lib/backup.mjs`）：`~/.strata/data`（聊天、记忆、上传、状态文件）启动后 + 每 6 小时快照到 `~/.strata/data/backup/<日期>/`；同日重跑只拷变更文件；保留 7 天、自动清理更早快照；状态进 `GET /api/health`（`backup` 块）；手动执行 `node server.mjs --backup-now`。
+- **新增** — 解析器离线回归测试（`test-parsers.mjs`，25 项断言）：用 fixture mock `fetch`，不联网覆盖 `extractStateJson`、`findNote`、`parseXhs`、`parseDouyin`。测试揪出并修复两个潜在 bug：抖音分享页 `\uXXXX` 转义的标题/作者此前不解码；小红书时长在 stream 条目缺失时回退到 `media.duration`。
+- **移除** — 仓库根部 17 个一次性诊断/调试脚本（calibrate、est-size、imgtest、e2e、import-session、test-bing/fit/fit2/realgm-timeout/replay/search/search2/wiki×5）；保留可复用套件（`smoke`、`test-render`、`test-keyed`）与工具脚本。同步泄漏白名单随之清空。
 
 ## [2026-12-24]
 
