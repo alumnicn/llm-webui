@@ -3,6 +3,20 @@
 > Latest release highlights, English first, Chinese second.
 > Full history: [CHANGELOG.md](CHANGELOG.md) / 完整历史见 [CHANGELOG.md](CHANGELOG.md)。
 
+## 2026-12-24 — Xiaohongshu video parsing & transcription / 小红书视频解析与口播转写
+
+**EN**
+
+- Pasted **Xiaohongshu (小红书)** share links now resolve like Douyin ones: a new `parse_xhs` tool and `GET /api/xhs` extract the note title, author, duration, cover and a direct video URL — no API key, one page scrape with the `xsec_token` carried by the share link.
+- Spoken-audio transcription (口播文案) works the same way as Douyin: the mp4 is downloaded (signed URL first, unsigned backup on failure) and decoded by local faster-whisper; the result is cached per note.
+- Chat messages containing `xhslink.com` / `xiaohongshu.com` links render an inline video card (📕 title bar, embedded player via `/vidproxy`, collapsible transcript, "open in Xiaohongshu" fallback).
+
+**中文**
+
+- 粘贴**小红书**分享链接现在和抖音一样直接解析：新增 `parse_xhs` 工具 + `GET /api/xhs`，取出笔记标题、作者、时长、封面和直链播放地址——无 API key，一次页面抓取（分享链接自带的 `xsec_token` 即授权凭证）。
+- 口播转写与抖音同一套路：下载 mp4（优先签名地址，失败自动切无签名备用地址）交本地 faster-whisper 识别，按笔记 id 缓存。
+- 聊天中的 `xhslink.com` / `xiaohongshu.com` 链接渲染成内嵌视频卡片（📕 标题栏、经 `/vidproxy` 的播放器、口播文案折叠块、"在小红书打开"回退链接）。
+
 ## 2026-12-24 — Cross-conversation memory / 跨对话长期记忆
 
 **EN**

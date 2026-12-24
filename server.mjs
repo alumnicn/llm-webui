@@ -22,6 +22,7 @@ import { runStt, sttSpawn } from './lib/stt.mjs';
 import { exportCapture } from './lib/export.mjs';
 import { GEN_DIR } from './lib/images.mjs';
 import { parseDouyin, transcribeDouyin, douyinStats } from './lib/douyin.mjs';
+import { parseXhs, transcribeXhs, xhsStats } from './lib/xhs.mjs';
 import { runTool } from './lib/tools.mjs';
 import { tokens as memTokens, recall as memRecall } from './lib/memory.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -411,6 +412,21 @@ const WEB_TOOLS = [
         type: 'object',
         properties: {
           url: { type: 'string', description: 'The Douyin link, or the raw share text containing it.' },
+          transcribe: { type: 'boolean', description: 'Also transcribe the spoken audio. Defaults to true; set false for metadata only (faster).' },
+        },
+        required: ['url'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'parse_xhs',
+      description: 'Parse a Xiaohongshu (小红书) video note link or raw share text. Returns the note title, author, duration, cover image, a direct video URL, and (by default) a transcript of the spoken audio (口播文案) via local speech recognition. Use it whenever the message contains an xhslink.com or xiaohongshu.com link.',
+      parameters: {
+        type: 'object',
+        properties: {
+          url: { type: 'string', description: 'The Xiaohongshu link (xhslink.com short link or xiaohongshu.com page), or the raw share text containing it.' },
           transcribe: { type: 'boolean', description: 'Also transcribe the spoken audio. Defaults to true; set false for metadata only (faster).' },
         },
         required: ['url'],
@@ -997,7 +1013,7 @@ const handler = async (req, res) => {
     // Health/monitoring endpoint: process uptime plus Douyin parse stats
     // (recent failure rate over a rolling window of attempts).
     if (req.method === 'GET' && url === '/api/health') {
-      json(res, 200, { ok: true, uptimeSec: Math.round(process.uptime()), port: PORT, tlsPort, douyin: douyinStats() });
+      json(res, 200, { ok: true, uptimeSec: Math.round(process.uptime()), port: PORT, tlsPort, douyin: douyinStats(), xhs: xhsStats() });
       return;
     }
 
@@ -1015,6 +1031,32 @@ const handler = async (req, res) => {
         if (q.has('transcribe')) {
           try {
             r.transcript = await transcribeDouyin(r);
+          } catch (e) {
+            r.transcriptError = String((e && e.message) || e);
+          }
+        }
+        json(res, 200, r);
+      } catch (e) {
+        json(res, 502, { error: String((e && e.message) || e) });
+      }
+      return;
+    }
+
+    // Xiaohongshu video parse (free): ?url=<link or raw share text> -> {title,
+    // author, cover, play, backup, duration, ...}. Same shape contract as
+    // /api/douyin so the chat UI can treat both platforms alike.
+    if (req.method === 'GET' && url === '/api/xhs') {
+      const q = new URLSearchParams((req.url || '').split('?')[1] || '');
+      const target = (q.get('url') || '').trim();
+      if (!target) return json(res, 400, { error: 'url required' });
+      try {
+        const r = await parseXhs(target);
+        if (!r) return json(res, 404, { error: 'no xiaohongshu link found' });
+        // &transcribe=1 also runs the local speech recognition on the audio
+        // track and returns the spoken transcript (口播文案).
+        if (q.has('transcribe')) {
+          try {
+            r.transcript = await transcribeXhs(r);
           } catch (e) {
             r.transcriptError = String((e && e.message) || e);
           }

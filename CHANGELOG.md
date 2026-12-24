@@ -10,6 +10,22 @@ All notable changes to this project, newest first. Each entry is bilingual: Engl
 
 ### EN
 
+- **Added** — Xiaohongshu (小红书) video parsing, no API key: `parse_xhs` tool + `GET /api/xhs` (`lib/xhs.mjs`). Follows `xhslink.com` short links to the note page and extracts the `window.__INITIAL_STATE__` JSON with string-aware brace counting (handles both the share-page `noteData.data.noteData` and the explore-page `note.noteDetailMap` shapes); returns title, author, duration, cover, signed `masterUrl` plus an unsigned backup URL.
+- **Added** — Xiaohongshu spoken-audio transcription: `transcribe` parameter (default on, ≤30 min), downloads via the signed URL with automatic fallback to the unsigned backup, decoded by local faster-whisper, cached per note id; rolling failure stats exposed via `GET /api/health` (`xhs` block).
+- **Added** — Chat cards for `xhslink.com` / `xiaohongshu.com` links: same inline-player card as Douyin (📕 title bar, `/vidproxy` playback, collapsible transcript, "open in Xiaohongshu" fallback), resolved through `/api/xhs`.
+- **Verified** — Real link parsed end-to-end (title / author / 182s duration); transcript of 1038 characters produced; the live model invoked `parse_xhs` autonomously in chat; `smoke.mjs` PASS.
+
+### 中文
+
+- **新增** — 小红书视频解析，免费无 API key：`parse_xhs` 工具 + `GET /api/xhs`（`lib/xhs.mjs`）。跟随 `xhslink.com` 短链到笔记页，用字符串感知的花括号计数提取 `window.__INITIAL_STATE__`（兼容分享页 `noteData.data.noteData` 与探索页 `note.noteDetailMap` 两种形态）；返回标题、作者、时长、封面、签名播放地址 + 无签名备用地址。
+- **新增** — 小红书口播转写：`transcribe` 参数（默认开，≤30 分钟），下载优先签名地址、失败自动切无签名备用地址，本地 faster-whisper 识别，按笔记 id 缓存；滚动失败率统计进 `GET /api/health`（`xhs` 块）。
+- **新增** — 聊天内 `xhslink.com` / `xiaohongshu.com` 链接卡片：与抖音同款内嵌播放器卡片（📕 标题栏、经 `/vidproxy` 播放、口播文案折叠块、"在小红书打开"回退），解析走 `/api/xhs`。
+- **验证** — 真实链接端到端解析（标题/作者/182 秒时长）；转写 1038 字口播文案；活模型在对话中自主调用 `parse_xhs` 成功；`smoke.mjs` 通过。
+
+## [2026-12-24]
+
+### EN
+
 - **Added** — Cross-conversation long-term memory: new `remember` / `recall` agent tools backed by `lib/memory.mjs` (`~/.strata/data/memory.json`, ≤300 entries, atomic writes, exact-text dedupe). `remember` stores one durable fact per call; `recall` scores entries by Latin-word + CJK-bigram overlap.
 - **Added** — Automatic memory injection: in tool mode, the top 3 stored memories matching the user's latest message are appended to the system prompt, so new conversations start with prior context. Tool activity shows as 记住 / 回忆 blocks in the UI.
 - **Verified** — End-to-end on the live engine: fact taught in chat A (`remember` tool call) was correctly answered in a fresh chat B (`recall` tool call): "你的猫叫咪咪，是一只橘猫". `node --check` + `smoke.mjs` 6/6 PASS.

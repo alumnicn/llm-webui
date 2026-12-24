@@ -411,17 +411,23 @@ function md(src) {
     imgs.push(`<img class="mdimg" src="${u}" alt="${String(alt).replace(/"/g, "&quot;")}" loading="lazy" onerror="this.onerror=null;this.src='/imgproxy?url='+encodeURIComponent(this.src)">`);
     return NULCH + "I" + (imgs.length - 1) + NULCH;
   };
-  // Pasted Douyin links become inline video cards: dyScan() resolves each URL
-  // once through the server's free parser and fills in the <video> (see below).
-  const pushDouyin = url => {
+  // Pasted Douyin / Xiaohongshu links become inline video cards: dyScan()
+  // resolves each URL once through the server's free parser (/api/douyin,
+  // /api/xhs) and fills in the <video> (see below).
+  const PLATS = {
+    douyin: { icon: "🎬", label: "抖音视频", open: "在抖音打开" },
+    xhs: { icon: "📕", label: "小红书视频", open: "在小红书打开" },
+  };
+  const pushDouyin = (url, plat) => {
+    const p = PLATS[plat] || PLATS.douyin;
     const u = String(url).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
     dys.push(
-      `<div class="dy-card" data-dy="${u}">` +
-      `<div class="dy-card__bar"><span class="dy-card__title">🎬 抖音视频</span><span class="dy-card__status">解析中…</span></div>` +
+      `<div class="dy-card" data-dy="${u}" data-plat="${plat === "xhs" ? "xhs" : "douyin"}">` +
+      `<div class="dy-card__bar"><span class="dy-card__title">${p.icon} ${p.label}</span><span class="dy-card__status">解析中…</span></div>` +
       `<video class="dy-card__video" controls playsinline preload="metadata" referrerpolicy="no-referrer" hidden></video>` +
       `<div class="dy-card__meta" hidden></div>` +
       `<details class="dy-card__tr" hidden><summary>口播文案</summary><div class="dy-card__tr-text"></div></details>` +
-      `<div class="dy-card__fail" hidden><span>无法内嵌播放，点右侧链接观看</span><a href="${u}" target="_blank" rel="noopener noreferrer">在抖音打开 ↗</a></div>` +
+      `<div class="dy-card__fail" hidden><span>无法内嵌播放，点右侧链接观看</span><a href="${u}" target="_blank" rel="noopener noreferrer">${p.open} ↗</a></div>` +
       `</div>`);
     return NULCH + "D" + (dys.length - 1) + NULCH;
   };
@@ -469,6 +475,9 @@ function md(src) {
   // still yields a clean URL; runs after image extraction so ![..](..) links
   // are already consumed as sentinels.
   src2 = src2.replace(/https?:\/\/(?:[\w-]+\.)*(?:douyin|iesdouyin)\.com\/[^\s"'<>()\[\]{}`，。！？；：、）】」]+/gi, m => pushDouyin(m));
+  // Xiaohongshu share links (xhslink.com short links and xiaohongshu.com
+  // pages) render as the same kind of card, resolved via /api/xhs.
+  src2 = src2.replace(/https?:\/\/(?:[\w-]+\.)*(?:xhslink\.com|xiaohongshu\.com)\/[^\s"'<>()\[\]{}`，。！？；：、）】」]+/gi, m => pushDouyin(m, "xhs"));
   src2 = src2.replace(/\$\$([\s\S]+?)\$\$/g, (_, t) => pushMath(t.trim(), true));
   src2 = src2.replace(/\\\[([\s\S]+?)\\\]/g, (_, t) => pushMath(t.trim(), true));
   src2 = src2.replace(/\\\(([\s\S]+?)\\\)/g, (_, t) => pushMath(t.trim(), false));
@@ -624,24 +633,28 @@ const chatScroll = $("chatScroll");
 // page lifetime through the server's free parser (/api/douyin: tikwm + share
 // page fallback) and cached, so re-renders never re-hit the API.
 const DY_CACHE = new Map();
-function dyResolve(url) {
-  let p = DY_CACHE.get(url);
+function dyResolve(url, plat) {
+  const ep = plat === "xhs" ? "api/xhs" : "api/douyin";
+  const key = ep + "|" + url;
+  let p = DY_CACHE.get(key);
   if (!p) {
-    p = fetch("api/douyin?url=" + encodeURIComponent(url), { cache: "no-store" })
+    p = fetch(ep + "?url=" + encodeURIComponent(url), { cache: "no-store" })
       .then(r => (r.ok ? r.json() : null)).catch(() => null);
-    DY_CACHE.set(url, p);
+    DY_CACHE.set(key, p);
   }
   return p;
 }
 // Spoken-audio transcript (口播文案): same endpoint with &transcribe=1, which
 // runs local faster-whisper on the video's audio track. Cached per URL.
 const DY_TR_CACHE = new Map();
-function dyTranscribe(url) {
-  let p = DY_TR_CACHE.get(url);
+function dyTranscribe(url, plat) {
+  const ep = plat === "xhs" ? "api/xhs" : "api/douyin";
+  const key = ep + "|" + url;
+  let p = DY_TR_CACHE.get(key);
   if (!p) {
-    p = fetch("api/douyin?url=" + encodeURIComponent(url) + "&transcribe=1", { cache: "no-store" })
+    p = fetch(ep + "?url=" + encodeURIComponent(url) + "&transcribe=1", { cache: "no-store" })
       .then(r => (r.ok ? r.json() : null)).catch(() => null);
-    DY_TR_CACHE.set(url, p);
+    DY_TR_CACHE.set(key, p);
   }
   return p;
 }
@@ -649,18 +662,20 @@ function dyScan() {
   for (const card of chatEl.querySelectorAll(".dy-card:not(.dy-done)")) {
     card.classList.add("dy-done");
     const url = card.getAttribute("data-dy") || "";
+    const plat = card.getAttribute("data-plat") === "xhs" ? "xhs" : "douyin";
+    const icon = plat === "xhs" ? "📕 " : "🎬 ";
     const status = card.querySelector(".dy-card__status");
     const titleEl = card.querySelector(".dy-card__title");
     const video = card.querySelector(".dy-card__video");
     const meta = card.querySelector(".dy-card__meta");
     const fail = card.querySelector(".dy-card__fail");
-    dyResolve(url).then(r => {
+    dyResolve(url, plat).then(r => {
       if (!r || (!r.play && !r.title)) {
         if (status) status.textContent = "解析失败";
         if (fail) fail.hidden = false;
         return;
       }
-      if (r.title && titleEl) titleEl.textContent = "🎬 " + String(r.title).slice(0, 60);
+      if (r.title && titleEl) titleEl.textContent = icon + String(r.title).slice(0, 60);
       if (status) status.remove();
       const bits = [];
       if (r.author) bits.push("@ " + r.author);
@@ -688,7 +703,7 @@ function dyScan() {
         trBox.hidden = false;
         const trSum = trBox.querySelector("summary");
         if (trSum) trSum.textContent = "口播文案（转写中…）";
-        dyTranscribe(url).then(tr => {
+        dyTranscribe(url, plat).then(tr => {
           const txt = tr && tr.transcript && tr.transcript.text ? String(tr.transcript.text) : "";
           if (!trSum) return;
           if (!txt) { trBox.hidden = true; return; }
