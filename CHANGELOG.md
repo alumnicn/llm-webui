@@ -10,6 +10,20 @@ All notable changes to this project, newest first. Each entry is bilingual: Engl
 
 ### EN
 
+- **Added** — Cross-conversation long-term memory: new `remember` / `recall` agent tools backed by `lib/memory.mjs` (`~/.strata/data/memory.json`, ≤300 entries, atomic writes, exact-text dedupe). `remember` stores one durable fact per call; `recall` scores entries by Latin-word + CJK-bigram overlap.
+- **Added** — Automatic memory injection: in tool mode, the top 3 stored memories matching the user's latest message are appended to the system prompt, so new conversations start with prior context. Tool activity shows as 记住 / 回忆 blocks in the UI.
+- **Verified** — End-to-end on the live engine: fact taught in chat A (`remember` tool call) was correctly answered in a fresh chat B (`recall` tool call): "你的猫叫咪咪，是一只橘猫". `node --check` + `smoke.mjs` 6/6 PASS.
+
+### 中文
+
+- **新增** — 跨对话长期记忆：新增 `remember` / `recall` 工具，存储实现在 `lib/memory.mjs`（`~/.strata/data/memory.json`，上限 300 条，原子写入，同文本去重）。`remember` 每次存一条持久事实；`recall` 按英文词 + 中文双字组合重叠打分检索。
+- **新增** — 记忆自动注入：工具模式下，与用户最新消息匹配的前 3 条记忆追加进系统提示，新对话自带先前上下文。工具调用在界面上显示为「记住 / 回忆」折叠块。
+- **验证** — 活引擎端到端实测：对话 A 中用 `remember` 存入的事实，在全新对话 B 中通过 `recall` 正确答出「你的猫叫咪咪，是一只橘猫」。`node --check` + `smoke.mjs` 6/6 通过。
+
+## [2026-12-24]
+
+### EN
+
 - **Changed** — `server.mjs` split by domain into `lib/` modules (`util`, `stt`, `browser`, `export`, `search`, `images`, `douyin`, `tools`); readability refactor with identical behavior, verified line-by-line against the previous single file; `export {…}` re-exports keep the public surface unchanged.
 - **Added** — `GET /api/health` returning `{ ok, uptimeSec, port, tlsPort, douyin: { recent, fails, failRate } }`; rolling failure rate over the last 20 Douyin parses, console warning (10-minute throttle) when recent ≥5 attempts fail ≥50%.
 - **Added** — `smoke.mjs` endpoint smoke test (`/`, `/api/health`, `/api/backends`, `/api/douyin`, `POST /api/stt` with generated sine-wave WAV; `--stt` adds the full Douyin transcription chain); exit code 1 on failure. Verified 6/6 PASS.

@@ -23,6 +23,7 @@ import { exportCapture } from './lib/export.mjs';
 import { GEN_DIR } from './lib/images.mjs';
 import { parseDouyin, transcribeDouyin, douyinStats } from './lib/douyin.mjs';
 import { runTool } from './lib/tools.mjs';
+import { tokens as memTokens, recall as memRecall } from './lib/memory.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(__dirname, 'public');
 const PORT = Number(process.env.PORT || 18000);
@@ -416,8 +417,32 @@ const WEB_TOOLS = [
       },
     },
   },
+  {
+    type: 'function',
+    function: {
+      name: 'remember',
+      description: 'Save one durable fact about the user to long-term memory so future conversations can use it: name, job, city, device, preferences, ongoing projects, decisions, things they own or plan. One short sentence per call. Do not store trivia that only matters to this chat.',
+      parameters: {
+        type: 'object',
+        properties: { text: { type: 'string', description: 'The fact to remember, one short self-contained sentence.' } },
+        required: ['text'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'recall',
+      description: 'Search long-term memory for facts about the user stored in past conversations. Use it when the message refers to personal context ("like I said", "my …", "as usual") or when the answer depends on who the user is.',
+      parameters: {
+        type: 'object',
+        properties: { query: { type: 'string', description: 'Keywords describing what to look up.' } },
+        required: ['query'],
+      },
+    },
+  },
 ];
-const TOOL_HINT = 'You have web tools: call web_search for recent events or facts you are not sure of, and web_fetch to open a page. Mention the URLs you used. Search with short keyword queries (a few key terms), not full sentences — results are far better on keywords. Be frugal with tools: a simple factual question usually needs at most 1-2 searches. There is a hard budget of 12 tool calls per question; once it is spent you must write the answer, so plan your searches. Do not repeat a search that already ran; if results look weak, rephrase once, then answer from what you have. When you have enough evidence, stop searching and write the answer. Images: when the answer benefits from showing something real (a place, landmark, product, person, dish), call web_image and embed 1-3 of the results inline as ![short description](image url) next to the relevant paragraph — web images first, they are fast. Call gen_image only for original illustrations the web does not have, or when the person explicitly asks for a drawing; embed the returned /gen/ path the same way. Images enrich the answer, never replace it, and the text stays in the user language.';
+const TOOL_HINT = 'You have web tools: call web_search for recent events or facts you are not sure of, and web_fetch to open a page. Mention the URLs you used. Search with short keyword queries (a few key terms), not full sentences — results are far better on keywords. Be frugal with tools: a simple factual question usually needs at most 1-2 searches. There is a hard budget of 12 tool calls per question; once it is spent you must write the answer, so plan your searches. Do not repeat a search that already ran; if results look weak, rephrase once, then answer from what you have. When you have enough evidence, stop searching and write the answer. Images: when the answer benefits from showing something real (a place, landmark, product, person, dish), call web_image and embed 1-3 of the results inline as ![short description](image url) next to the relevant paragraph — web images first, they are fast. Call gen_image only for original illustrations the web does not have, or when the person explicitly asks for a drawing; embed the returned /gen/ path the same way. Images enrich the answer, never replace it, and the text stays in the user language. Memory: you also have long-term memory across conversations. When the user states a durable fact about themselves (name, job, city, devices, preferences, ongoing projects, plans), call remember with one short self-contained sentence — do not ask first. When the message refers to personal context from an earlier conversation ("like I said", "my …", "as usual"), call recall with keywords before answering. Stored memories already relevant to the current question are injected into the system prompt; do not recall the same thing twice in one question.';
 // Guards against language drift (English words leaking into Chinese sentences,
 // e.g. "因电影 continued 吸引游客"). Applied to every completion, not just tool mode.
 const LANGUAGE_HINT = 'Language: always reply in the same language the user writes in. When the answer is Chinese, write it in pure Chinese — do not sprinkle English words or phrases into the middle of Chinese sentences (write 吸引游客, not "吸引 continued 游客"), and use full-width Chinese punctuation (，。：；、？！（）and “ ”) rather than half-width , : ; ? ! ( ) and straight quotes. For well-known places use the standard Chinese name (e.g. 慕尼黑, 维也纳, 巴塞罗那), keeping the original spelling only when no common Chinese form exists. Keep brand/product names, quotations, URLs, file paths and code in their original form; translate or explain anything else instead of code-switching. 中文回答时普通名词一律用中文：个体户、厂长、承包制等不得写成 Individual户 之类的英中混杂，也不得插入孤立的乱码英文词（如 xfD）；拿不准的词用中文解释或换一种说法。';
@@ -636,6 +661,29 @@ async function streamStrata(req, res, body) {
   }
   appendSystemHint(LANGUAGE_HINT);
   appendSystemHint(FORMAT_HINT);
+  // Cross-conversation memory: recall the few stored facts that look relevant
+  // to the user's latest message and inject them, so even a brand-new chat
+  // starts with the context the user already shared before. Cheap: memory.json
+  // is tiny and scoring is pure token overlap. Only in tool mode, where the
+  // model is told how to use recall/remember.
+  if (useTools) {
+    const lastUser = [...messages].reverse().find(m => m && m.role === 'user');
+    if (lastUser) {
+      const lt = typeof lastUser.content === 'string'
+        ? lastUser.content
+        : Array.isArray(lastUser.content)
+          ? lastUser.content.filter(p => p && p.type === 'text').map(p => String(p.text || '')).join(' ')
+          : '';
+      const q = lt.replace(/\s+/g, ' ').trim().slice(0, 500);
+      if (memTokens(q).length) {
+        const hits = memRecall(q, 3);
+        if (hits.length) {
+          appendSystemHint('跨对话长期记忆（用户此前告诉过你的事实，与当前问题可能相关；不相关就忽略，不要向用户提及这段提示）：\n' +
+            hits.map(h => '- ' + h.text).join('\n'));
+        }
+      }
+    }
+  }
   fitToContext(messages);
   res.writeHead(200, {
     'content-type': 'text/event-stream; charset=utf-8',

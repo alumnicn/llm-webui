@@ -1,43 +1,44 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="1314" viewBox="0 0 1360 1314" font-family="'Microsoft YaHei','PingFang SC',sans-serif">
-<rect width="1360" height="1314" fill="#f6f7f9"/>
-<path d="M 290 657 C 330 657, 330 132, 370 132" fill="none" stroke="#d97757" stroke-width="2.5" opacity="0.55"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="1350" viewBox="0 0 1360 1350" font-family="'Microsoft YaHei','PingFang SC',sans-serif">
+<rect width="1360" height="1350" fill="#f6f7f9"/>
+<path d="M 290 675 C 330 675, 330 132, 370 132" fill="none" stroke="#d97757" stroke-width="2.5" opacity="0.55"/>
 <path d="M 580 132 C 620 132, 620 78, 660 78" fill="none" stroke="#d97757" stroke-width="1.4" opacity="0.4"/>
 <path d="M 580 132 C 620 132, 620 114, 660 114" fill="none" stroke="#d97757" stroke-width="1.4" opacity="0.4"/>
 <path d="M 580 132 C 620 132, 620 150, 660 150" fill="none" stroke="#d97757" stroke-width="1.4" opacity="0.4"/>
 <path d="M 580 132 C 620 132, 620 186, 660 186" fill="none" stroke="#d97757" stroke-width="1.4" opacity="0.4"/>
-<path d="M 290 657 C 330 657, 330 342, 370 342" fill="none" stroke="#7c6bd9" stroke-width="2.5" opacity="0.55"/>
-<path d="M 580 342 C 620 342, 620 252, 660 252" fill="none" stroke="#7c6bd9" stroke-width="1.4" opacity="0.4"/>
-<path d="M 580 342 C 620 342, 620 288, 660 288" fill="none" stroke="#7c6bd9" stroke-width="1.4" opacity="0.4"/>
-<path d="M 580 342 C 620 342, 620 324, 660 324" fill="none" stroke="#7c6bd9" stroke-width="1.4" opacity="0.4"/>
-<path d="M 580 342 C 620 342, 620 360, 660 360" fill="none" stroke="#7c6bd9" stroke-width="1.4" opacity="0.4"/>
-<path d="M 580 342 C 620 342, 620 396, 660 396" fill="none" stroke="#7c6bd9" stroke-width="1.4" opacity="0.4"/>
-<path d="M 580 342 C 620 342, 620 432, 660 432" fill="none" stroke="#7c6bd9" stroke-width="1.4" opacity="0.4"/>
-<path d="M 290 657 C 330 657, 330 570, 370 570" fill="none" stroke="#c46a9e" stroke-width="2.5" opacity="0.55"/>
-<path d="M 580 570 C 620 570, 620 498, 660 498" fill="none" stroke="#c46a9e" stroke-width="1.4" opacity="0.4"/>
-<path d="M 580 570 C 620 570, 620 534, 660 534" fill="none" stroke="#c46a9e" stroke-width="1.4" opacity="0.4"/>
-<path d="M 580 570 C 620 570, 620 570, 660 570" fill="none" stroke="#c46a9e" stroke-width="1.4" opacity="0.4"/>
-<path d="M 580 570 C 620 570, 620 606, 660 606" fill="none" stroke="#c46a9e" stroke-width="1.4" opacity="0.4"/>
-<path d="M 580 570 C 620 570, 620 642, 660 642" fill="none" stroke="#c46a9e" stroke-width="1.4" opacity="0.4"/>
-<path d="M 290 657 C 330 657, 330 780, 370 780" fill="none" stroke="#2f9e6e" stroke-width="2.5" opacity="0.55"/>
-<path d="M 580 780 C 620 780, 620 708, 660 708" fill="none" stroke="#2f9e6e" stroke-width="1.4" opacity="0.4"/>
-<path d="M 580 780 C 620 780, 620 744, 660 744" fill="none" stroke="#2f9e6e" stroke-width="1.4" opacity="0.4"/>
-<path d="M 580 780 C 620 780, 620 780, 660 780" fill="none" stroke="#2f9e6e" stroke-width="1.4" opacity="0.4"/>
-<path d="M 580 780 C 620 780, 620 816, 660 816" fill="none" stroke="#2f9e6e" stroke-width="1.4" opacity="0.4"/>
-<path d="M 580 780 C 620 780, 620 852, 660 852" fill="none" stroke="#2f9e6e" stroke-width="1.4" opacity="0.4"/>
-<path d="M 290 657 C 330 657, 330 972, 370 972" fill="none" stroke="#3b82c4" stroke-width="2.5" opacity="0.55"/>
-<path d="M 580 972 C 620 972, 620 918, 660 918" fill="none" stroke="#3b82c4" stroke-width="1.4" opacity="0.4"/>
-<path d="M 580 972 C 620 972, 620 954, 660 954" fill="none" stroke="#3b82c4" stroke-width="1.4" opacity="0.4"/>
-<path d="M 580 972 C 620 972, 620 990, 660 990" fill="none" stroke="#3b82c4" stroke-width="1.4" opacity="0.4"/>
-<path d="M 580 972 C 620 972, 620 1026, 660 1026" fill="none" stroke="#3b82c4" stroke-width="1.4" opacity="0.4"/>
-<path d="M 290 657 C 330 657, 330 1164, 370 1164" fill="none" stroke="#5b6472" stroke-width="2.5" opacity="0.55"/>
-<path d="M 580 1164 C 620 1164, 620 1092, 660 1092" fill="none" stroke="#5b6472" stroke-width="1.4" opacity="0.4"/>
-<path d="M 580 1164 C 620 1164, 620 1128, 660 1128" fill="none" stroke="#5b6472" stroke-width="1.4" opacity="0.4"/>
-<path d="M 580 1164 C 620 1164, 620 1164, 660 1164" fill="none" stroke="#5b6472" stroke-width="1.4" opacity="0.4"/>
-<path d="M 580 1164 C 620 1164, 620 1200, 660 1200" fill="none" stroke="#5b6472" stroke-width="1.4" opacity="0.4"/>
-<path d="M 580 1164 C 620 1164, 620 1236, 660 1236" fill="none" stroke="#5b6472" stroke-width="1.4" opacity="0.4"/>
-<rect x="40" y="613" width="250" height="88" rx="18" fill="#1c2430"/>
-<text x="165" y="649" fill="#fff" font-size="21" font-weight="700" text-anchor="middle">llm-webui</text>
-<text x="165" y="679" fill="#cfd6e0" font-size="15" text-anchor="middle">架构与历程</text>
+<path d="M 290 675 C 330 675, 330 360, 370 360" fill="none" stroke="#7c6bd9" stroke-width="2.5" opacity="0.55"/>
+<path d="M 580 360 C 620 360, 620 252, 660 252" fill="none" stroke="#7c6bd9" stroke-width="1.4" opacity="0.4"/>
+<path d="M 580 360 C 620 360, 620 288, 660 288" fill="none" stroke="#7c6bd9" stroke-width="1.4" opacity="0.4"/>
+<path d="M 580 360 C 620 360, 620 324, 660 324" fill="none" stroke="#7c6bd9" stroke-width="1.4" opacity="0.4"/>
+<path d="M 580 360 C 620 360, 620 360, 660 360" fill="none" stroke="#7c6bd9" stroke-width="1.4" opacity="0.4"/>
+<path d="M 580 360 C 620 360, 620 396, 660 396" fill="none" stroke="#7c6bd9" stroke-width="1.4" opacity="0.4"/>
+<path d="M 580 360 C 620 360, 620 432, 660 432" fill="none" stroke="#7c6bd9" stroke-width="1.4" opacity="0.4"/>
+<path d="M 580 360 C 620 360, 620 468, 660 468" fill="none" stroke="#7c6bd9" stroke-width="1.4" opacity="0.4"/>
+<path d="M 290 675 C 330 675, 330 606, 370 606" fill="none" stroke="#c46a9e" stroke-width="2.5" opacity="0.55"/>
+<path d="M 580 606 C 620 606, 620 534, 660 534" fill="none" stroke="#c46a9e" stroke-width="1.4" opacity="0.4"/>
+<path d="M 580 606 C 620 606, 620 570, 660 570" fill="none" stroke="#c46a9e" stroke-width="1.4" opacity="0.4"/>
+<path d="M 580 606 C 620 606, 620 606, 660 606" fill="none" stroke="#c46a9e" stroke-width="1.4" opacity="0.4"/>
+<path d="M 580 606 C 620 606, 620 642, 660 642" fill="none" stroke="#c46a9e" stroke-width="1.4" opacity="0.4"/>
+<path d="M 580 606 C 620 606, 620 678, 660 678" fill="none" stroke="#c46a9e" stroke-width="1.4" opacity="0.4"/>
+<path d="M 290 675 C 330 675, 330 816, 370 816" fill="none" stroke="#2f9e6e" stroke-width="2.5" opacity="0.55"/>
+<path d="M 580 816 C 620 816, 620 744, 660 744" fill="none" stroke="#2f9e6e" stroke-width="1.4" opacity="0.4"/>
+<path d="M 580 816 C 620 816, 620 780, 660 780" fill="none" stroke="#2f9e6e" stroke-width="1.4" opacity="0.4"/>
+<path d="M 580 816 C 620 816, 620 816, 660 816" fill="none" stroke="#2f9e6e" stroke-width="1.4" opacity="0.4"/>
+<path d="M 580 816 C 620 816, 620 852, 660 852" fill="none" stroke="#2f9e6e" stroke-width="1.4" opacity="0.4"/>
+<path d="M 580 816 C 620 816, 620 888, 660 888" fill="none" stroke="#2f9e6e" stroke-width="1.4" opacity="0.4"/>
+<path d="M 290 675 C 330 675, 330 1008, 370 1008" fill="none" stroke="#3b82c4" stroke-width="2.5" opacity="0.55"/>
+<path d="M 580 1008 C 620 1008, 620 954, 660 954" fill="none" stroke="#3b82c4" stroke-width="1.4" opacity="0.4"/>
+<path d="M 580 1008 C 620 1008, 620 990, 660 990" fill="none" stroke="#3b82c4" stroke-width="1.4" opacity="0.4"/>
+<path d="M 580 1008 C 620 1008, 620 1026, 660 1026" fill="none" stroke="#3b82c4" stroke-width="1.4" opacity="0.4"/>
+<path d="M 580 1008 C 620 1008, 620 1062, 660 1062" fill="none" stroke="#3b82c4" stroke-width="1.4" opacity="0.4"/>
+<path d="M 290 675 C 330 675, 330 1200, 370 1200" fill="none" stroke="#5b6472" stroke-width="2.5" opacity="0.55"/>
+<path d="M 580 1200 C 620 1200, 620 1128, 660 1128" fill="none" stroke="#5b6472" stroke-width="1.4" opacity="0.4"/>
+<path d="M 580 1200 C 620 1200, 620 1164, 660 1164" fill="none" stroke="#5b6472" stroke-width="1.4" opacity="0.4"/>
+<path d="M 580 1200 C 620 1200, 620 1200, 660 1200" fill="none" stroke="#5b6472" stroke-width="1.4" opacity="0.4"/>
+<path d="M 580 1200 C 620 1200, 620 1236, 660 1236" fill="none" stroke="#5b6472" stroke-width="1.4" opacity="0.4"/>
+<path d="M 580 1200 C 620 1200, 620 1272, 660 1272" fill="none" stroke="#5b6472" stroke-width="1.4" opacity="0.4"/>
+<rect x="40" y="631" width="250" height="88" rx="18" fill="#1c2430"/>
+<text x="165" y="667" fill="#fff" font-size="21" font-weight="700" text-anchor="middle">llm-webui</text>
+<text x="165" y="697" fill="#cfd6e0" font-size="15" text-anchor="middle">架构与历程</text>
 <rect x="370" y="110" width="210" height="44" rx="12" fill="#d97757"/>
 <text x="475" y="137" fill="#fff" font-size="15" font-weight="700" text-anchor="middle">目标与起点</text>
 <rect x="660" y="63" width="640" height="30" rx="8" fill="#ffffff" stroke="#d97757" stroke-opacity="0.45"/>
@@ -52,8 +53,8 @@
 <rect x="660" y="171" width="640" height="30" rx="8" fill="#ffffff" stroke="#d97757" stroke-opacity="0.45"/>
 <rect x="660" y="171" width="4" height="30" rx="2" fill="#d97757"/>
 <text x="674" y="190.5" fill="#2a313c" font-size="13">HTTPS 自签证书 + 扫码即开</text>
-<rect x="370" y="320" width="210" height="44" rx="12" fill="#7c6bd9"/>
-<text x="475" y="347" fill="#fff" font-size="15" font-weight="700" text-anchor="middle">服务端</text>
+<rect x="370" y="338" width="210" height="44" rx="12" fill="#7c6bd9"/>
+<text x="475" y="365" fill="#fff" font-size="15" font-weight="700" text-anchor="middle">服务端</text>
 <rect x="660" y="237" width="640" height="30" rx="8" fill="#ffffff" stroke="#7c6bd9" stroke-opacity="0.45"/>
 <rect x="660" y="237" width="4" height="30" rx="2" fill="#7c6bd9"/>
 <text x="674" y="256.5" fill="#2a313c" font-size="13">SSE 流式对话 + 服务端 agent 工具循环</text>
@@ -68,73 +69,76 @@
 <text x="674" y="364.5" fill="#2a313c" font-size="13">无密钥并行搜索 + API 提供商（Exa/Tavily 等）</text>
 <rect x="660" y="381" width="640" height="30" rx="8" fill="#ffffff" stroke="#7c6bd9" stroke-opacity="0.45"/>
 <rect x="660" y="381" width="4" height="30" rx="2" fill="#7c6bd9"/>
-<text x="674" y="400.5" fill="#2a313c" font-size="13">LANGUAGE_HINT 纯中文输出守卫</text>
+<text x="674" y="400.5" fill="#2a313c" font-size="13">跨对话长期记忆 · remember / recall 工具</text>
 <rect x="660" y="417" width="640" height="30" rx="8" fill="#ffffff" stroke="#7c6bd9" stroke-opacity="0.45"/>
 <rect x="660" y="417" width="4" height="30" rx="2" fill="#7c6bd9"/>
-<text x="674" y="436.5" fill="#2a313c" font-size="13">lib/ 模块化拆分 8 模块（12-24）</text>
-<rect x="370" y="548" width="210" height="44" rx="12" fill="#c46a9e"/>
-<text x="475" y="575" fill="#fff" font-size="15" font-weight="700" text-anchor="middle">媒体</text>
-<rect x="660" y="483" width="640" height="30" rx="8" fill="#ffffff" stroke="#c46a9e" stroke-opacity="0.45"/>
-<rect x="660" y="483" width="4" height="30" rx="2" fill="#c46a9e"/>
-<text x="674" y="502.5" fill="#2a313c" font-size="13">抖音链接卡片解析 · 免费无 key</text>
+<text x="674" y="436.5" fill="#2a313c" font-size="13">LANGUAGE_HINT 纯中文输出守卫</text>
+<rect x="660" y="453" width="640" height="30" rx="8" fill="#ffffff" stroke="#7c6bd9" stroke-opacity="0.45"/>
+<rect x="660" y="453" width="4" height="30" rx="2" fill="#7c6bd9"/>
+<text x="674" y="472.5" fill="#2a313c" font-size="13">lib/ 模块化拆分 9 模块（12-24）</text>
+<rect x="370" y="584" width="210" height="44" rx="12" fill="#c46a9e"/>
+<text x="475" y="611" fill="#fff" font-size="15" font-weight="700" text-anchor="middle">媒体</text>
 <rect x="660" y="519" width="640" height="30" rx="8" fill="#ffffff" stroke="#c46a9e" stroke-opacity="0.45"/>
 <rect x="660" y="519" width="4" height="30" rx="2" fill="#c46a9e"/>
-<text x="674" y="538.5" fill="#2a313c" font-size="13">vidproxy 防盗链视频代理</text>
+<text x="674" y="538.5" fill="#2a313c" font-size="13">抖音链接卡片解析 · 免费无 key</text>
 <rect x="660" y="555" width="640" height="30" rx="8" fill="#ffffff" stroke="#c46a9e" stroke-opacity="0.45"/>
 <rect x="660" y="555" width="4" height="30" rx="2" fill="#c46a9e"/>
-<text x="674" y="574.5" fill="#2a313c" font-size="13">GPU 转写 worker · fp16 / CPU int8 回退</text>
+<text x="674" y="574.5" fill="#2a313c" font-size="13">vidproxy 防盗链视频代理</text>
 <rect x="660" y="591" width="640" height="30" rx="8" fill="#ffffff" stroke="#c46a9e" stroke-opacity="0.45"/>
 <rect x="660" y="591" width="4" height="30" rx="2" fill="#c46a9e"/>
-<text x="674" y="610.5" fill="#2a313c" font-size="13">12s 视频转写：26s → ~1s（热态）</text>
+<text x="674" y="610.5" fill="#2a313c" font-size="13">GPU 转写 worker · fp16 / CPU int8 回退</text>
 <rect x="660" y="627" width="640" height="30" rx="8" fill="#ffffff" stroke="#c46a9e" stroke-opacity="0.45"/>
 <rect x="660" y="627" width="4" height="30" rx="2" fill="#c46a9e"/>
-<text x="674" y="646.5" fill="#2a313c" font-size="13">图片搜索 + ComfyUI 本地生图</text>
-<rect x="370" y="758" width="210" height="44" rx="12" fill="#2f9e6e"/>
-<text x="475" y="785" fill="#fff" font-size="15" font-weight="700" text-anchor="middle">前端</text>
-<rect x="660" y="693" width="640" height="30" rx="8" fill="#ffffff" stroke="#2f9e6e" stroke-opacity="0.45"/>
-<rect x="660" y="693" width="4" height="30" rx="2" fill="#2f9e6e"/>
-<text x="674" y="712.5" fill="#2a313c" font-size="13">聊天 UI 对齐桌面版（原生 JS 无构建）</text>
+<text x="674" y="646.5" fill="#2a313c" font-size="13">12s 视频转写：26s → ~1s（热态）</text>
+<rect x="660" y="663" width="640" height="30" rx="8" fill="#ffffff" stroke="#c46a9e" stroke-opacity="0.45"/>
+<rect x="660" y="663" width="4" height="30" rx="2" fill="#c46a9e"/>
+<text x="674" y="682.5" fill="#2a313c" font-size="13">图片搜索 + ComfyUI 本地生图</text>
+<rect x="370" y="794" width="210" height="44" rx="12" fill="#2f9e6e"/>
+<text x="475" y="821" fill="#fff" font-size="15" font-weight="700" text-anchor="middle">前端</text>
 <rect x="660" y="729" width="640" height="30" rx="8" fill="#ffffff" stroke="#2f9e6e" stroke-opacity="0.45"/>
 <rect x="660" y="729" width="4" height="30" rx="2" fill="#2f9e6e"/>
-<text x="674" y="748.5" fill="#2a313c" font-size="13">GFM 渲染 + 毒样本回归测试</text>
+<text x="674" y="748.5" fill="#2a313c" font-size="13">聊天 UI 对齐桌面版（原生 JS 无构建）</text>
 <rect x="660" y="765" width="640" height="30" rx="8" fill="#ffffff" stroke="#2f9e6e" stroke-opacity="0.45"/>
 <rect x="660" y="765" width="4" height="30" rx="2" fill="#2f9e6e"/>
-<text x="674" y="784.5" fill="#2a313c" font-size="13">大会话虚拟化渲染</text>
+<text x="674" y="784.5" fill="#2a313c" font-size="13">GFM 渲染 + 毒样本回归测试</text>
 <rect x="660" y="801" width="640" height="30" rx="8" fill="#ffffff" stroke="#2f9e6e" stroke-opacity="0.45"/>
 <rect x="660" y="801" width="4" height="30" rx="2" fill="#2f9e6e"/>
-<text x="674" y="820.5" fill="#2a313c" font-size="13">Web Speech 失败回退本机识别（安卓）</text>
+<text x="674" y="820.5" fill="#2a313c" font-size="13">大会话虚拟化渲染</text>
 <rect x="660" y="837" width="640" height="30" rx="8" fill="#ffffff" stroke="#2f9e6e" stroke-opacity="0.45"/>
 <rect x="660" y="837" width="4" height="30" rx="2" fill="#2f9e6e"/>
-<text x="674" y="856.5" fill="#2a313c" font-size="13">任意回答导出长图 / PDF</text>
-<rect x="370" y="950" width="210" height="44" rx="12" fill="#3b82c4"/>
-<text x="475" y="977" fill="#fff" font-size="15" font-weight="700" text-anchor="middle">移动与 PWA</text>
-<rect x="660" y="903" width="640" height="30" rx="8" fill="#ffffff" stroke="#3b82c4" stroke-opacity="0.45"/>
-<rect x="660" y="903" width="4" height="30" rx="2" fill="#3b82c4"/>
-<text x="674" y="922.5" fill="#2a313c" font-size="13">PWA 离线壳 + 安装按钮</text>
+<text x="674" y="856.5" fill="#2a313c" font-size="13">Web Speech 失败回退本机识别（安卓）</text>
+<rect x="660" y="873" width="640" height="30" rx="8" fill="#ffffff" stroke="#2f9e6e" stroke-opacity="0.45"/>
+<rect x="660" y="873" width="4" height="30" rx="2" fill="#2f9e6e"/>
+<text x="674" y="892.5" fill="#2a313c" font-size="13">任意回答导出长图 / PDF</text>
+<rect x="370" y="986" width="210" height="44" rx="12" fill="#3b82c4"/>
+<text x="475" y="1013" fill="#fff" font-size="15" font-weight="700" text-anchor="middle">移动与 PWA</text>
 <rect x="660" y="939" width="640" height="30" rx="8" fill="#ffffff" stroke="#3b82c4" stroke-opacity="0.45"/>
 <rect x="660" y="939" width="4" height="30" rx="2" fill="#3b82c4"/>
-<text x="674" y="958.5" fill="#2a313c" font-size="13">手机/平板双端布局适配</text>
+<text x="674" y="958.5" fill="#2a313c" font-size="13">PWA 离线壳 + 安装按钮</text>
 <rect x="660" y="975" width="640" height="30" rx="8" fill="#ffffff" stroke="#3b82c4" stroke-opacity="0.45"/>
 <rect x="660" y="975" width="4" height="30" rx="2" fill="#3b82c4"/>
-<text x="674" y="994.5" fill="#2a313c" font-size="13">自签 CA 下载安装 + 双二维码</text>
+<text x="674" y="994.5" fill="#2a313c" font-size="13">手机/平板双端布局适配</text>
 <rect x="660" y="1011" width="640" height="30" rx="8" fill="#ffffff" stroke="#3b82c4" stroke-opacity="0.45"/>
 <rect x="660" y="1011" width="4" height="30" rx="2" fill="#3b82c4"/>
-<text x="674" y="1030.5" fill="#2a313c" font-size="13">Tailscale 外网访问</text>
-<rect x="370" y="1142" width="210" height="44" rx="12" fill="#5b6472"/>
-<text x="475" y="1169" fill="#fff" font-size="15" font-weight="700" text-anchor="middle">工程保障</text>
-<rect x="660" y="1077" width="640" height="30" rx="8" fill="#ffffff" stroke="#5b6472" stroke-opacity="0.45"/>
-<rect x="660" y="1077" width="4" height="30" rx="2" fill="#5b6472"/>
-<text x="674" y="1096.5" fill="#2a313c" font-size="13">watchdog 保活自动重启（引擎感知）</text>
+<text x="674" y="1030.5" fill="#2a313c" font-size="13">自签 CA 下载安装 + 双二维码</text>
+<rect x="660" y="1047" width="640" height="30" rx="8" fill="#ffffff" stroke="#3b82c4" stroke-opacity="0.45"/>
+<rect x="660" y="1047" width="4" height="30" rx="2" fill="#3b82c4"/>
+<text x="674" y="1066.5" fill="#2a313c" font-size="13">Tailscale 外网访问</text>
+<rect x="370" y="1178" width="210" height="44" rx="12" fill="#5b6472"/>
+<text x="475" y="1205" fill="#fff" font-size="15" font-weight="700" text-anchor="middle">工程保障</text>
 <rect x="660" y="1113" width="640" height="30" rx="8" fill="#ffffff" stroke="#5b6472" stroke-opacity="0.45"/>
 <rect x="660" y="1113" width="4" height="30" rx="2" fill="#5b6472"/>
-<text x="674" y="1132.5" fill="#2a313c" font-size="13">/api/health 健康接口 + 失败率统计</text>
+<text x="674" y="1132.5" fill="#2a313c" font-size="13">watchdog 保活自动重启（引擎感知）</text>
 <rect x="660" y="1149" width="640" height="30" rx="8" fill="#ffffff" stroke="#5b6472" stroke-opacity="0.45"/>
 <rect x="660" y="1149" width="4" height="30" rx="2" fill="#5b6472"/>
-<text x="674" y="1168.5" fill="#2a313c" font-size="13">smoke.mjs 接口冒烟测试（6 项检查）</text>
+<text x="674" y="1168.5" fill="#2a313c" font-size="13">/api/health 健康接口 + 失败率统计</text>
 <rect x="660" y="1185" width="640" height="30" rx="8" fill="#ffffff" stroke="#5b6472" stroke-opacity="0.45"/>
 <rect x="660" y="1185" width="4" height="30" rx="2" fill="#5b6472"/>
-<text x="674" y="1204.5" fill="#2a313c" font-size="13">测试矩阵：fit / replay / render / search</text>
+<text x="674" y="1204.5" fill="#2a313c" font-size="13">smoke.mjs 接口冒烟测试（6 项检查）</text>
 <rect x="660" y="1221" width="640" height="30" rx="8" fill="#ffffff" stroke="#5b6472" stroke-opacity="0.45"/>
 <rect x="660" y="1221" width="4" height="30" rx="2" fill="#5b6472"/>
-<text x="674" y="1240.5" fill="#2a313c" font-size="13">双语 LICENSE + CHANGELOG + WHATSNEW</text>
+<text x="674" y="1240.5" fill="#2a313c" font-size="13">测试矩阵：fit / replay / render / search</text>
+<rect x="660" y="1257" width="640" height="30" rx="8" fill="#ffffff" stroke="#5b6472" stroke-opacity="0.45"/>
+<rect x="660" y="1257" width="4" height="30" rx="2" fill="#5b6472"/>
+<text x="674" y="1276.5" fill="#2a313c" font-size="13">双语 LICENSE + CHANGELOG + WHATSNEW</text>
 </svg>

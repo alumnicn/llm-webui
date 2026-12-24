@@ -3,6 +3,20 @@
 > Latest release highlights, English first, Chinese second.
 > Full history: [CHANGELOG.md](CHANGELOG.md) / 完整历史见 [CHANGELOG.md](CHANGELOG.md)。
 
+## 2026-12-24 — Cross-conversation memory / 跨对话长期记忆
+
+**EN**
+
+- New `remember` / `recall` agent tools: durable facts about you (name, city, devices, preferences, ongoing projects) are saved to `~/.strata/data/memory.json` and can be looked up from **any later conversation** — previously every chat started from zero.
+- Relevant memories are auto-injected into the system prompt of each tool-mode request (keyword recall, top 3), so even a brand-new chat starts with context you already shared.
+- Zero-dependency keyword store (`lib/memory.mjs`): Latin-word + CJK-bigram overlap scoring, exact-text dedupe, 300-entry cap, atomic writes. Verified end-to-end: teach a fact in one chat → correctly recalled in a fresh chat.
+
+**中文**
+
+- 新增 `remember` / `recall` 工具：你的持久事实（名字、城市、设备、偏好、进行中的项目）存入 `~/.strata/data/memory.json`，之后的**任何新对话**都能查到——此前每个会话都是从零开始。
+- 工具模式下每次请求自动把相关记忆（关键词检索、最多 3 条）注入系统提示，全新对话也自带你以前说过的上下文。
+- 零依赖关键词存储（`lib/memory.mjs`）：英文词 + 中文双字组合重叠打分、同文本去重、上限 300 条、原子写入。已端到端验证：一个对话里教的事实，在新对话中被正确回忆。
+
 ## 2026-12-24 — Modularity & observability / 模块化与可观测性
 
 **EN**

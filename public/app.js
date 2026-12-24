@@ -901,6 +901,8 @@ function toolLabel(t) {
     case "web_fetch": return "打开网页：" + (a.url || (t && t.url) || "");
     case "web_image": return "图片搜索：" + (q || a.alt || "");
     case "gen_image": return "本地生图：" + (a.prompt || "");
+    case "remember": return "记住：" + (a.text || "");
+    case "recall": return "回忆：" + (q || a.query || "");
     case "write": {
       const fp = String(a.file_path || "");
       const base = fp ? (fp.split(/[\\/]/).pop() || fp) : "";
