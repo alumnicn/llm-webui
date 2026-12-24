@@ -33,6 +33,10 @@ ENGLISH
    - Remove or alter this license notice from the files.
 
 4. DISCLAIMER OF WARRANTY
+   In plain terms: the software comes with no promises. If it breaks,
+   loses your data, or misbehaves, that is between you and your
+   machine — not something the author owes you a fix for.
+
    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
    EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
    MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
@@ -77,10 +81,14 @@ ENGLISH
    - 删除或修改文件中的本许可声明。
 
 4. 免责声明
-   本软件按"现状"提供，不作任何明示或暗示的担保，包括但不限于适
-   销性、特定用途适用性与不侵权的担保。在任何情况下，作者或版权
-   持有人均不对任何索赔、损害或其他责任负责——无论由合同、侵权或
-   其他原因引起，也无论由软件的使用、其他交易引起或与之相关。
+   通俗地说：本软件不作任何承诺。它坏了、丢了数据、表现异常，
+   都只关乎你和你的设备——作者没有义务为你修好它。
+
+   本软件按"现状"（AS IS）提供，不作任何明示或暗示的担保，包括
+   但不限于适销性、特定用途适用性与不侵权的担保。在任何情况下，
+   作者或版权持有人均不对任何索赔、损害或其他责任负责——无论原
+   因系合同、侵权或其他，也无论相关争议源于本软件、对其的使用或
+   其他往来。
 
 5. 风险自担；无支持承诺
    运行本软件的风险由你完全自担；数据、硬件与环境由你自行负责。
