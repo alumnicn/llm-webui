@@ -417,12 +417,13 @@ function md(src) {
   const PLATS = {
     douyin: { icon: "🎬", label: "抖音视频", open: "在抖音打开" },
     xhs: { icon: "📕", label: "小红书视频", open: "在小红书打开" },
+    sph: { icon: "📹", label: "视频号", open: "在微信打开" },
   };
   const pushDouyin = (url, plat) => {
     const p = PLATS[plat] || PLATS.douyin;
     const u = String(url).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
     dys.push(
-      `<div class="dy-card" data-dy="${u}" data-plat="${plat === "xhs" ? "xhs" : "douyin"}">` +
+      `<div class="dy-card" data-dy="${u}" data-plat="${plat === "xhs" || plat === "sph" ? plat : "douyin"}">` +
       `<div class="dy-card__bar"><span class="dy-card__title">${p.icon} ${p.label}</span><span class="dy-card__status">解析中…</span></div>` +
       `<video class="dy-card__video" controls playsinline preload="metadata" referrerpolicy="no-referrer" hidden></video>` +
       `<div class="dy-card__meta" hidden></div>` +
@@ -478,6 +479,9 @@ function md(src) {
   // Xiaohongshu share links (xhslink.com short links and xiaohongshu.com
   // pages) render as the same kind of card, resolved via /api/xhs.
   src2 = src2.replace(/https?:\/\/(?:[\w-]+\.)*(?:xhslink\.com|xiaohongshu\.com)\/[^\s"'<>()\[\]{}`，。！？；：、）】」]+/gi, m => pushDouyin(m, "xhs"));
+  // WeChat Channels share links (weixin.qq.com/sph/… and channels.weixin.qq.com)
+  // render as the same kind of card, resolved via /api/sph.
+  src2 = src2.replace(/https?:\/\/(?:[\w-]+\.)*(?:weixin\.qq\.com\/sph\/|channels\.weixin\.qq\.com\/)[^\s"'<>()\[\]{}`，。！？；：、）】」]+/gi, m => pushDouyin(m, "sph"));
   src2 = src2.replace(/\$\$([\s\S]+?)\$\$/g, (_, t) => pushMath(t.trim(), true));
   src2 = src2.replace(/\\\[([\s\S]+?)\\\]/g, (_, t) => pushMath(t.trim(), true));
   src2 = src2.replace(/\\\(([\s\S]+?)\\\)/g, (_, t) => pushMath(t.trim(), false));
@@ -633,8 +637,9 @@ const chatScroll = $("chatScroll");
 // page lifetime through the server's free parser (/api/douyin: tikwm + share
 // page fallback) and cached, so re-renders never re-hit the API.
 const DY_CACHE = new Map();
+const dyEp = plat => plat === "sph" ? "api/sph" : plat === "xhs" ? "api/xhs" : "api/douyin";
 function dyResolve(url, plat) {
-  const ep = plat === "xhs" ? "api/xhs" : "api/douyin";
+  const ep = dyEp(plat);
   const key = ep + "|" + url;
   let p = DY_CACHE.get(key);
   if (!p) {
@@ -648,7 +653,7 @@ function dyResolve(url, plat) {
 // runs local faster-whisper on the video's audio track. Cached per URL.
 const DY_TR_CACHE = new Map();
 function dyTranscribe(url, plat) {
-  const ep = plat === "xhs" ? "api/xhs" : "api/douyin";
+  const ep = dyEp(plat);
   const key = ep + "|" + url;
   let p = DY_TR_CACHE.get(key);
   if (!p) {
@@ -662,8 +667,9 @@ function dyScan() {
   for (const card of chatEl.querySelectorAll(".dy-card:not(.dy-done)")) {
     card.classList.add("dy-done");
     const url = card.getAttribute("data-dy") || "";
-    const plat = card.getAttribute("data-plat") === "xhs" ? "xhs" : "douyin";
-    const icon = plat === "xhs" ? "📕 " : "🎬 ";
+    const platAttr = card.getAttribute("data-plat");
+    const plat = platAttr === "xhs" || platAttr === "sph" ? platAttr : "douyin";
+    const icon = plat === "sph" ? "📹 " : plat === "xhs" ? "📕 " : "🎬 ";
     const status = card.querySelector(".dy-card__status");
     const titleEl = card.querySelector(".dy-card__title");
     const video = card.querySelector(".dy-card__video");
@@ -918,6 +924,9 @@ function toolLabel(t) {
     case "gen_image": return "本地生图：" + (a.prompt || "");
     case "remember": return "记住：" + (a.text || "");
     case "recall": return "回忆：" + (q || a.query || "");
+    case "parse_douyin": return "🎬 解析抖音：" + (a.url || "");
+    case "parse_xhs": return "📕 解析小红书：" + (a.url || "");
+    case "parse_sph": return "📹 解析视频号：" + (a.url || "");
     case "write": {
       const fp = String(a.file_path || "");
       const base = fp ? (fp.split(/[\\/]/).pop() || fp) : "";

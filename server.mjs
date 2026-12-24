@@ -23,6 +23,7 @@ import { exportCapture } from './lib/export.mjs';
 import { GEN_DIR } from './lib/images.mjs';
 import { parseDouyin, transcribeDouyin, douyinStats } from './lib/douyin.mjs';
 import { parseXhs, transcribeXhs, xhsStats } from './lib/xhs.mjs';
+import { parseSph, transcribeSph, sphStats } from './lib/channels.mjs';
 import { runTool } from './lib/tools.mjs';
 import { tokens as memTokens, recall as memRecall } from './lib/memory.mjs';
 import { backupChats, backupStats, scheduleBackup } from './lib/backup.mjs';
@@ -428,6 +429,21 @@ const WEB_TOOLS = [
         type: 'object',
         properties: {
           url: { type: 'string', description: 'The Xiaohongshu link (xhslink.com short link or xiaohongshu.com page), or the raw share text containing it.' },
+          transcribe: { type: 'boolean', description: 'Also transcribe the spoken audio. Defaults to true; set false for metadata only (faster).' },
+        },
+        required: ['url'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'parse_sph',
+      description: 'Parse a WeChat Channels (微信视频号) video link or raw share text. Returns the post description, author, cover image, a direct video URL, and (by default) a transcript of the spoken audio (口播文案) via local speech recognition. Use it whenever the message contains a weixin.qq.com/sph link or a channels.weixin.qq.com link. Only public posts can be parsed.',
+      parameters: {
+        type: 'object',
+        properties: {
+          url: { type: 'string', description: 'The Channels link (weixin.qq.com/sph/… short link), or the raw share text containing it.' },
           transcribe: { type: 'boolean', description: 'Also transcribe the spoken audio. Defaults to true; set false for metadata only (faster).' },
         },
         required: ['url'],
@@ -1015,7 +1031,7 @@ const handler = async (req, res) => {
     // (recent failure rate over a rolling window of attempts) plus the
     // daily-data backup status (lib/backup.mjs).
     if (req.method === 'GET' && url === '/api/health') {
-      json(res, 200, { ok: true, uptimeSec: Math.round(process.uptime()), port: PORT, tlsPort, douyin: douyinStats(), xhs: xhsStats(), backup: backupStats() });
+      json(res, 200, { ok: true, uptimeSec: Math.round(process.uptime()), port: PORT, tlsPort, douyin: douyinStats(), xhs: xhsStats(), sph: sphStats(), backup: backupStats() });
       return;
     }
 
@@ -1059,6 +1075,32 @@ const handler = async (req, res) => {
         if (q.has('transcribe')) {
           try {
             r.transcript = await transcribeXhs(r);
+          } catch (e) {
+            r.transcriptError = String((e && e.message) || e);
+          }
+        }
+        json(res, 200, r);
+      } catch (e) {
+        json(res, 502, { error: String((e && e.message) || e) });
+      }
+      return;
+    }
+
+    // WeChat Channels (视频号) video parse: ?url=<link or raw share text> ->
+    // {title, author, cover, play, backup, duration, ...}. Same shape contract
+    // as /api/douyin / /api/xhs so the chat UI treats all three alike.
+    if (req.method === 'GET' && url === '/api/sph') {
+      const q = new URLSearchParams((req.url || '').split('?')[1] || '');
+      const target = (q.get('url') || '').trim();
+      if (!target) return json(res, 400, { error: 'url required' });
+      try {
+        const r = await parseSph(target);
+        if (!r) return json(res, 404, { error: 'no channels link found' });
+        // &transcribe=1 also runs the local speech recognition on the audio
+        // track and returns the spoken transcript (口播文案).
+        if (q.has('transcribe')) {
+          try {
+            r.transcript = await transcribeSph(r);
           } catch (e) {
             r.transcriptError = String((e && e.message) || e);
           }

@@ -20,7 +20,7 @@ A mobile-friendly web UI for a **local LLM engine**, in the spirit of self-hoste
   - `web_image` — image search with hotlink-proof proxy
   - `gen_image` — local image generation via ComfyUI (auto port detection), artifacts saved and served from `/gen/`
   - `remember` / `recall` — cross-conversation long-term memory: durable facts about you are stored in `~/.strata/data/memory.json` and relevant memories are auto-injected into new conversations
-  - `parse_douyin` / `parse_xhs` — Douyin & Xiaohongshu video links resolve to title, author, cover and a direct video URL, with a local spoken-audio transcript (口播文案); pasted links render as inline video cards
+  - `parse_douyin` / `parse_xhs` / `parse_sph` — Douyin, Xiaohongshu & WeChat Channels (视频号) video links resolve to title, author, cover and a direct video URL, with a local spoken-audio transcript (口播文案); pasted links render as inline video cards
 - **Local speech-to-text** — faster-whisper fallback when the browser's Web Speech API can't reach the cloud (Android)
 - **Image uploads** (multimodal; large images are stored to disk and referenced by short links to protect the context window)
 - **Context guard** — three-tier automatic compression so long conversations never exceed the engine's window
@@ -62,7 +62,7 @@ On Windows the repo ships `start-webui.cmd`, a `watchdog.ps1` (auto-restart, eng
 
 ```
 server.mjs        zero-dependency proxy: chat SSE, agent tool loop, TLS/startup, discovery, export re-exports
-lib/              domain modules split out of the proxy: util, stt, browser, export, search, images, douyin, xhs, tools, memory, backup
+lib/              domain modules split out of the proxy: util, stt, browser, export, search, images, douyin, xhs, channels, tools, memory, backup
 public/           web app (vanilla JS, no build step), PWA service worker
 stt.py            faster-whisper local STT (GPU worker mode: python stt.py --serve)
 watchdog.ps1      keep-alive / auto-restart
@@ -100,7 +100,7 @@ node test-keyed.mjs     # search provider wiring test
   - `web_image`——图片搜索，自带防盗链代理
   - `gen_image`——ComfyUI 本地生图（端口自动探测），产物存盘经 `/gen/` 提供
   - `remember` / `recall`——跨对话长期记忆：你的持久事实存入 `~/.strata/data/memory.json`，新对话自动注入相关记忆
-  - `parse_douyin` / `parse_xhs`——抖音与小红书视频链接解析出标题、作者、封面和直链播放地址，附本地口播转写（口播文案）；聊天中的链接自动渲染成内嵌视频卡片
+  - `parse_douyin` / `parse_xhs` / `parse_sph`——抖音、小红书与微信视频号链接解析出标题、作者、封面和直链播放地址，附本地口播转写（口播文案）；聊天中的链接自动渲染成内嵌视频卡片
 - **本地语音识别**——浏览器 Web Speech API 连不上云端（安卓）时回退 faster-whisper
 - **图片上传**（多模态；大图存盘改短链接，保护上下文窗口）
 - **上下文守卫**——三级自动压缩，长对话永不超引擎窗口
@@ -142,7 +142,7 @@ Windows 下附带 `start-webui.cmd` 一键启动、`watchdog.ps1` 保活（引�
 
 ```
 server.mjs        零依赖代理：聊天 SSE、agent 工具循环、TLS/启动、发现与后端探测、导出再导出
-lib/              从代理拆出的领域模块：util、stt、browser、export、search、images、douyin、xhs、tools、memory、backup
+lib/              从代理拆出的领域模块：util、stt、browser、export、search、images、douyin、xhs、channels、tools、memory、backup
 public/           前端（原生 JS，无构建步骤）、PWA Service Worker
 stt.py            faster-whisper 本地语音识别（GPU 常驻模式：python stt.py --serve）
 watchdog.ps1      保活 / 自动重启
@@ -157,7 +157,7 @@ HANDOFF.en.md     交接文档——工程要点简版（英文）
 ```bash
 node --check server.mjs
 node smoke.mjs          # 接口冒烟测试——先跑这个
-node test-parsers.mjs   # 解析器离线回归（抖音/小红书 fixture，不联网）
+node test-parsers.mjs   # 解析器离线回归（抖音/小红书/视频号 fixture，不联网）
 node test-render.mjs    # markdown 渲染回归
 node test-keyed.mjs     # 搜索提供商接线测试
 ```

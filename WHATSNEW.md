@@ -3,6 +3,20 @@
 > Latest release highlights, English first, Chinese second.
 > Full history: [CHANGELOG.md](CHANGELOG.md) / 完整历史见 [CHANGELOG.md](CHANGELOG.md)。
 
+## 2026-12-25 — WeChat Channels video parsing & transcription / 视频号解析与口播转写
+
+**EN**
+
+- WeChat Channels (视频号) links now parse like Douyin/XHS: paste a `weixin.qq.com/sph/…` share link (or the whole share text) and it renders as an inline video card with the spoken-audio transcript (口播文案). Public posts only.
+- Because the share page is a JS shell outside WeChat, parsing relays through a public parse worker that returns the H.264/H.265 direct links; its reachability is monitored in `/api/health` (`sph` block).
+- Offline regression tests extended to the new parser (37 assertions, no network needed).
+
+**中文**
+
+- 视频号链接现在和抖音/小红书一样可解析：粘贴 `weixin.qq.com/sph/…` 分享链（或整段分享文案）即渲染成内嵌视频卡片并附口播转写。仅支持公开作品。
+- 分享页在微信外只是 JS 壳，解析经公开 Worker 中转取回 H.264/H.265 直链；其可达性由 `/api/health` 的 `sph` 块监控。
+- 离线回归测试扩展到新解析器（现共 37 项断言，无需联网）。
+
 ## 2026-12-24 — Daily data backup & parser regression tests / 数据每日备份与解析器回归测试
 
 **EN**

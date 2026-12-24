@@ -10,6 +10,24 @@ All notable changes to this project, newest first. Each entry is bilingual: Engl
 
 ### EN
 
+- **Added** — WeChat Channels (视频号) video parsing, no API key: `parse_sph` tool + `GET /api/sph` (`lib/channels.mjs`). A `weixin.qq.com/sph/…` share link only redirects to a JS shell outside WeChat, so parsing goes through the public wx.defou.ai parse worker, which relays the two-step lookup and returns author, description, cover and H.264/H.265 direct links (plain mp4); h264 preferred, h265 kept as backup URL. Public posts only; the worker's reachability is monitored by rolling failure stats in `GET /api/health` (`sph` block).
+- **Added** — Channels spoken-audio transcription (default on): downloads via the signed direct URL with automatic h265 fallback, decoded by local faster-whisper, cached per sph id.
+- **Added** — Chat cards for `weixin.qq.com/sph/…` / `channels.weixin.qq.com` links: same inline-player card as Douyin/XHS (📹 title bar, `/vidproxy` playback, collapsible transcript, "open in WeChat" fallback), resolved through `/api/sph`.
+- **Added** — Offline parser regression tests extended with `parseSph` (now 37 assertions total).
+- **Verified** — Real link parsed end-to-end (title / author / cover); transcript of 927 characters produced; `smoke.mjs` and `test-parsers.mjs` PASS.
+
+### 中文
+
+- **新增** — 微信视频号视频解析，免费无 API key：`parse_sph` 工具 + `GET /api/sph`（`lib/channels.mjs`）。`weixin.qq.com/sph/…` 分享链在微信外只跳转出一个 JS 壳，故解析经公开的 wx.defou.ai 解析 Worker 中转（两步查询：元宝接口 + get_feed_info），返回作者、描述、封面与 H.264/H.265 直链（明文 mp4）；优先 h264、h265 作备用地址。仅支持公开作品；Worker 可达性由 `GET /api/health` 的 `sph` 块滚动统计监控。
+- **新增** — 视频号口播转写（默认开）：经签名直链下载、失败自动切 h265 备用，本地 faster-whisper 识别，按 sph id 缓存。
+- **新增** — 聊天内 `weixin.qq.com/sph/…` / `channels.weixin.qq.com` 链接卡片：与抖音/小红书同款内嵌播放器卡片（📹 标题栏、经 `/vidproxy` 播放、口播文案折叠块、"在微信打开"回退），解析走 `/api/sph`。
+- **新增** — 解析器离线回归测试扩展 `parseSph`（现共 37 项断言）。
+- **验证** — 真实链接端到端解析（标题/作者/封面）；转写 927 字口播文案；`smoke.mjs` 与 `test-parsers.mjs` 通过。
+
+## [2026-12-24]
+
+### EN
+
 - **Added** — Xiaohongshu (小红书) video parsing, no API key: `parse_xhs` tool + `GET /api/xhs` (`lib/xhs.mjs`). Follows `xhslink.com` short links to the note page and extracts the `window.__INITIAL_STATE__` JSON with string-aware brace counting (handles both the share-page `noteData.data.noteData` and the explore-page `note.noteDetailMap` shapes); returns title, author, duration, cover, signed `masterUrl` plus an unsigned backup URL.
 - **Added** — Xiaohongshu spoken-audio transcription: `transcribe` parameter (default on, ≤30 min), downloads via the signed URL with automatic fallback to the unsigned backup, decoded by local faster-whisper, cached per note id; rolling failure stats exposed via `GET /api/health` (`xhs` block).
 - **Added** — Chat cards for `xhslink.com` / `xiaohongshu.com` links: same inline-player card as Douyin (📕 title bar, `/vidproxy` playback, collapsible transcript, "open in Xiaohongshu" fallback), resolved through `/api/xhs`.

@@ -8,6 +8,8 @@
 //                   mapping, http->https, h264 preference, duration ms->s)
 //   - lib/douyin.mjs parseDouyin (share-page HTML scrape, playwm->play,
 //                   \\u002F unescaping, id extraction)
+//   - lib/channels.mjs parseSph (worker JSON mapping: h264 preference, id
+//                   from sph code, private/deleted-post fallback)
 //
 // Run:  F:\Strata\node\node.exe test-parsers.mjs
 let pass = 0, fail = 0;
@@ -43,6 +45,7 @@ function mockFetch(map) {
 
 const { extractStateJson, findNote, parseXhs } = await import('./lib/xhs.mjs');
 const { parseDouyin } = await import('./lib/douyin.mjs');
+const { parseSph } = await import('./lib/channels.mjs');
 
 // ---- 1. extractStateJson: brace counting through strings -------------------
 console.log('extractStateJson');
@@ -111,6 +114,50 @@ console.log('parseDouyin');
   const r2 = await parseDouyin('https://www.douyin.com/video/7123456789012345678');
   ok('canonical URL: id extracted even when page scrape fails', r2 && r2.id === '7123456789012345678', r2 && r2.id);
   eq('no link -> null', await parseDouyin('没有链接'), null);
+}
+
+// ---- 5. parseSph: worker JSON mapping ---------------------------------------
+console.log('parseSph');
+{
+  // Worker response shaped like the real wx.defou.ai payload (trimmed).
+  const SPH_OK = JSON.stringify({ data: {
+    authorInfo: { nickname: '测试频道' },
+    feedInfo: {
+      description: ' 给甲方讲透SAP升级 ',
+      coverUrl: 'http://finder.example/cover.jpg',
+      videoUrl: 'https://finder.video.qq.com/251/x/stodownload?plain=1',
+      h264VideoInfo: { videoUrl: 'https://finder.video.qq.com/251/x/stodownload?codec=h264' },
+      h265VideoInfo: { videoUrl: 'https://finder.video.qq.com/251/x/stodownload?codec=h265' },
+      likeCountFmt: '1.2万', mediaType: 4, picInfo: [],
+    },
+    errMsg: { type: 0 },
+  } });
+  const SPH_FAIL = JSON.stringify({ data: { authorInfo: {}, feedInfo: { picInfo: [] }, errMsg: { type: -1, errorMsg: 'not found' } } });
+  const realFetchLocal = globalThis.fetch;
+  globalThis.fetch = async (u, opts) => {
+    if (!String(u).includes('wx.defou.ai')) throw new Error('unexpected fetch: ' + u);
+    const body = JSON.parse((opts && opts.body) || '{}');
+    const fixture = String(body.url).includes('FAIL') ? SPH_FAIL : SPH_OK;
+    return { ok: true, status: 200, url: String(u), json: async () => JSON.parse(fixture) };
+  };
+  const messy = '看看这个视频号 6.66 复制打开微信 https://weixin.qq.com/sph/AbCdEf123 复制此链接';
+  const r = await parseSph(messy);
+  ok('finds the sph link inside Chinese share text', !!r);
+  if (r) {
+    eq('id from sph code', r.id, 'AbCdEf123');
+    eq('title (description, trimmed)', r.title, '给甲方讲透SAP升级');
+    eq('author', r.author, '测试频道');
+    eq('cover upgraded to https', r.cover, 'https://finder.example/cover.jpg');
+    eq('play prefers h264 over plain videoUrl', r.play, 'https://finder.video.qq.com/251/x/stodownload?codec=h264');
+    eq('backup is h265', r.backup, 'https://finder.video.qq.com/251/x/stodownload?codec=h265');
+    eq('source', r.source, 'worker');
+    eq('likes', r.likes, '1.2万');
+    eq('duration stays 0 (worker exposes none)', r.duration, 0);
+  }
+  const r2 = await parseSph('https://weixin.qq.com/sph/FAILx');
+  ok('private/deleted post -> no play, no metadata (source none)', !!r2 && !r2.play && !r2.title && r2.source === 'none', r2 && r2.source);
+  eq('no link -> null', await parseSph('随便一段话，没有链接。'), null);
+  globalThis.fetch = realFetchLocal;
 }
 
 globalThis.fetch = realFetch;
