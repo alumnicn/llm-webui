@@ -880,6 +880,15 @@ export { browserScrape } from './lib/browser.mjs';
 export { runTool } from './lib/tools.mjs';
 export { wikiSearchBest, queryTokens, keepRelevant, relevanceScore, wikiKeywords, wikiResults } from './lib/search.mjs';
 
+// One table drives the /api/douyin, /api/xhs and /api/sph endpoints — they
+// share the same request/response contract, only the parser, the transcript
+// function and the not-found wording differ.
+const VIDEO_APIS = {
+  '/api/douyin': { parse: parseDouyin, transcribe: transcribeDouyin, miss: 'no douyin link found' },
+  '/api/xhs': { parse: parseXhs, transcribe: transcribeXhs, miss: 'no xiaohongshu link found' },
+  '/api/sph': { parse: parseSph, transcribe: transcribeSph, miss: 'no channels link found' },
+};
+
 const handler = async (req, res) => {
   const url = (req.url || '/').split('?')[0];
   // Request log for /api/*: tells us whether phone requests arrive and where they stall.
@@ -1035,72 +1044,23 @@ const handler = async (req, res) => {
       return;
     }
 
-    // Douyin video parse (free): ?url=<link or raw share text> -> {title, author,
-    // cover, play, duration, ...}. The chat UI calls this for pasted Douyin links.
-    if (req.method === 'GET' && url === '/api/douyin') {
+    // Video parse endpoints (free, no key): /api/douyin, /api/xhs and /api/sph
+    // share one contract — ?url=<link or raw share text> returns the parsed
+    // note {title, author, cover, play, duration, ...}; &transcribe=1 also runs
+    // the local speech recognition on the audio track and returns the spoken
+    // transcript (口播文案), with failures reported as transcriptError. The chat
+    // UI calls these for pasted links on all three platforms.
+    const vApi = VIDEO_APIS[url];
+    if (vApi && req.method === 'GET') {
       const q = new URLSearchParams((req.url || '').split('?')[1] || '');
       const target = (q.get('url') || '').trim();
       if (!target) return json(res, 400, { error: 'url required' });
       try {
-        const r = await parseDouyin(target);
-        if (!r) return json(res, 404, { error: 'no douyin link found' });
-        // &transcribe=1 also runs the local speech recognition on the audio
-        // track and returns the spoken transcript (口播文案).
+        const r = await vApi.parse(target);
+        if (!r) return json(res, 404, { error: vApi.miss });
         if (q.has('transcribe')) {
           try {
-            r.transcript = await transcribeDouyin(r);
-          } catch (e) {
-            r.transcriptError = String((e && e.message) || e);
-          }
-        }
-        json(res, 200, r);
-      } catch (e) {
-        json(res, 502, { error: String((e && e.message) || e) });
-      }
-      return;
-    }
-
-    // Xiaohongshu video parse (free): ?url=<link or raw share text> -> {title,
-    // author, cover, play, backup, duration, ...}. Same shape contract as
-    // /api/douyin so the chat UI can treat both platforms alike.
-    if (req.method === 'GET' && url === '/api/xhs') {
-      const q = new URLSearchParams((req.url || '').split('?')[1] || '');
-      const target = (q.get('url') || '').trim();
-      if (!target) return json(res, 400, { error: 'url required' });
-      try {
-        const r = await parseXhs(target);
-        if (!r) return json(res, 404, { error: 'no xiaohongshu link found' });
-        // &transcribe=1 also runs the local speech recognition on the audio
-        // track and returns the spoken transcript (口播文案).
-        if (q.has('transcribe')) {
-          try {
-            r.transcript = await transcribeXhs(r);
-          } catch (e) {
-            r.transcriptError = String((e && e.message) || e);
-          }
-        }
-        json(res, 200, r);
-      } catch (e) {
-        json(res, 502, { error: String((e && e.message) || e) });
-      }
-      return;
-    }
-
-    // WeChat Channels (视频号) video parse: ?url=<link or raw share text> ->
-    // {title, author, cover, play, backup, duration, ...}. Same shape contract
-    // as /api/douyin / /api/xhs so the chat UI treats all three alike.
-    if (req.method === 'GET' && url === '/api/sph') {
-      const q = new URLSearchParams((req.url || '').split('?')[1] || '');
-      const target = (q.get('url') || '').trim();
-      if (!target) return json(res, 400, { error: 'url required' });
-      try {
-        const r = await parseSph(target);
-        if (!r) return json(res, 404, { error: 'no channels link found' });
-        // &transcribe=1 also runs the local speech recognition on the audio
-        // track and returns the spoken transcript (口播文案).
-        if (q.has('transcribe')) {
-          try {
-            r.transcript = await transcribeSph(r);
+            r.transcript = await vApi.transcribe(r);
           } catch (e) {
             r.transcriptError = String((e && e.message) || e);
           }

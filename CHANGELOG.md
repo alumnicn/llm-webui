@@ -6,6 +6,22 @@ All notable changes to this project, newest first. Each entry is bilingual: Engl
 
 ---
 
+## [2026-12-25]
+
+### EN
+
+- **Changed** — Removed code duplication across the three video platforms (Douyin / Xiaohongshu / Channels): the rolling failure-rate tracker is now one shared `makeFailStats()` in `lib/util.mjs`; the download→transcribe pipeline is one shared `downloadAndTranscribe()` in `lib/stt.mjs`; the three `/api/douyin|xhs|sph` handlers are driven by a single `VIDEO_APIS` table in `server.mjs`; the three `parse_*` tool branches are driven by a single `VIDEO_TOOLS` table in `lib/tools.mjs`. Behavior unchanged.
+- **Removed** — Unreferenced design-snapshot files from the repo root (`ref-app.css`, `ref-strata-index.html`, `ref-tokens.css`) and the stale `server-out.prev.log`.
+- **Verified** — `test-parsers.mjs` 37/37, `smoke.mjs` 5/5; live Channels parse + 927-character transcript through the new shared pipeline; `/api/health` stats identical in shape.
+
+### 中文
+
+- **优化** — 三平台（抖音/小红书/视频号）重复代码合并：滚动失败率统计合并为 `lib/util.mjs` 的 `makeFailStats()`；下载→转写管线合并为 `lib/stt.mjs` 的 `downloadAndTranscribe()`；三个 `/api` 路由改由 `server.mjs` 中一张 `VIDEO_APIS` 表驱动；`lib/tools.mjs` 三个 parse 分支改由一张 `VIDEO_TOOLS` 表驱动。行为不变。
+- **清理** — 删除仓库根目录无引用的设计快照文件（`ref-app.css`、`ref-strata-index.html`、`ref-tokens.css`）与过期日志 `server-out.prev.log`。
+- **验证** — `test-parsers.mjs` 37/37、`smoke.mjs` 5/5；视频号真实链接经新共享管线端到端解析 + 927 字转写；`/api/health` 统计结构不变。
+
+---
+
 ## [2026-12-24]
 
 ### EN
