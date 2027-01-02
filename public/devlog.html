@@ -507,6 +507,17 @@
   <div class="kv"><b class="lbl lbl-why">教训</b>压缩 bundle 里同名逻辑常有多个副本（发送路径 vs 渲染路径），打补丁前要先确认「用户实际走哪条路径」——从 UI 报错字符串反查渲染组件，再顺着组件的函数调用找真正的病灶，别只看名字像的那个函数。</div>
 </article>
 
+<div class="day">2027-01-02 · 敏感名称脱敏 + 新版全面体检</div>
+<article class="ev">
+  <h3><span class="tag t-fix">维护</span>#32 敏感对话名称全网脱敏；新版 desktop 下 webui 全面体检</h3>
+  <div class="when">2027-01-02</div>
+  <div class="kv"><b class="lbl lbl-sym">背景</b>devlog/代码注释里出现了一个敏感对话名称；同时需要确认新版 desktop（12-30 换包后）下 webui 全链路是否健康。</div>
+  <div class="kv"><b class="lbl lbl-fix">脱敏</b>① 全部文档（dev-log.md、devlog.html、dev-record-full.html）与 app.js 注释中的名称改为「某对话」；② 泄漏门正则加词，今后同步前自动拦截；③ GitHub 公开仓库旧提交里仍有该词，故把 clean-snapshot 分支压成单提交历史并强推——公开仓库任何历史不可再搜到。本地 main（私有）历史保留。</div>
+  <div class="kv"><b class="lbl lbl-fix">体检结论（全部正常）</b>服务器 uptime 34h+、日志仅无害 aborted；chat 代理 trashedAt 过滤生效、无回收站会话泄漏；host 图片接口 200；引擎 18500 存活；backup 正常（lastOk、19 文件/774MB）；sw v41；桌面 bundle 三补丁（图片回退 ×2 + 回复外置）在位且 repatch 幂等验证通过。旧任务清单（window-token 工具、windowToken 代理、app.js base-rev、backup ENOTDIR）核实均已完成。</div>
+  <div class="kv"><b class="lbl lbl-why">观察项</b>sph 解析统计 1 次尝试 1 次失败——样本太少不下结论，下次复现时再查页面结构是否漂移。另：#31 渲染修复与 #29 回复外置尚待用户在真实界面上最终确认。</div>
+  <div class="kv"><b class="lbl lbl-why">教训</b>「脱敏」不能只改当前文件：公开仓库的历史提交同样会被搜索到，要么建库时就管住内容，要么事后压历史。泄漏门加词是最便宜的长期保险。</div>
+</article>
+
 
 </div>
 
