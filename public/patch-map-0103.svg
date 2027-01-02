@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="300" viewBox="0 0 760 300" font-family="Segoe UI, Microsoft YaHei, sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f172a"/><stop offset="1" stop-color="#1e293b"/>
+    </linearGradient>
+  </defs>
+  <rect width="760" height="300" rx="16" fill="url(#bg)"/>
+  <text x="30" y="46" fill="#f8fafc" font-size="22" font-weight="700">desktop 升级 · 补丁迁移状态(2027-01-03)</text>
+  <text x="30" y="72" fill="#94a3b8" font-size="13">旧 bundle index-BI6bQGOn.js(已淘汰)→ 新 bundle index-16xk9cre.js(已重打)</text>
+
+  <g font-size="14">
+    <rect x="30" y="94" width="330" height="176" rx="12" fill="#052e16" stroke="#22c55e" stroke-width="1.5"/>
+    <text x="50" y="122" fill="#4ade80" font-weight="700">✔ 已在新 bundle 重打(5 项)</text>
+    <text x="50" y="150" fill="#dcfce7">· 跨设备图片回退(发送/历史路径)</text>
+    <text x="50" y="174" fill="#dcfce7">· 渲染路径图片回退(xp)</text>
+    <text x="50" y="198" fill="#dcfce7">· 回复完成不自动弹面板</text>
+    <text x="50" y="222" fill="#dcfce7">· 关闭末标签整栏收起</text>
+    <text x="50" y="246" fill="#dcfce7">· 远程图片内联显示</text>
+  </g>
+
+  <g font-size="14">
+    <rect x="390" y="94" width="340" height="176" rx="12" fill="#172554" stroke="#3b82f6" stroke-width="1.5"/>
+    <text x="410" y="122" fill="#60a5fa" font-weight="700">⤴ 上游原生修复(自动跳过)</text>
+    <text x="410" y="150" fill="#dbeafe">· 回复正文默认外置(#29)</text>
+    <text x="410" y="174" fill="#dbeafe">新版 pU() 已把 text block 拆到</text>
+    <text x="410" y="198" fill="#dbeafe">折叠卡外,不再需要手工补丁</text>
+    <text x="410" y="234" fill="#93c5fd">node --check ✔ 幂等复跑 ✔</text>
+    <text x="410" y="256" fill="#93c5fd">备份:index-16xk9cre.js.bak</text>
+  </g>
+</svg>
