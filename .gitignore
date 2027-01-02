@@ -1,0 +1,14 @@
+models/
+*.log
+sanitize-github.patch
+
+__pycache__/
+stt-*.txt
+
+sanitize-github.patch.bak
+last-answer.txt
+gen/
+dev-log.*
+dev-record-full.*
+server.key
+HANDOFF.md

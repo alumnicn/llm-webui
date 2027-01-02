@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>我的西安美食地图 Pro · 高德交互版</title>
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;font-family:"PingFang SC",-apple-system,"Microsoft YaHei",sans-serif;background:#f2f3f5}
+#app{display:flex;height:100%}
+/* ---------- 侧栏 ---------- */
+#side{width:360px;display:flex;flex-direction:column;background:#fff;border-right:1px solid #e5e6eb;z-index:20}
+#head{padding:12px 14px 10px;border-bottom:1px solid #f0f0f0}
+#head h1{font-size:16px;display:flex;align-items:center;gap:8px}
+#head h1 .tag{font-size:10px;background:#ff6a3c;color:#fff;border-radius:8px;padding:2px 6px;font-weight:normal}
+#keybar{margin-top:8px;font-size:11px;color:#888;display:flex;align-items:center;gap:6px}
+#keybar .dot{width:8px;height:8px;border-radius:50%;background:#f5a623;flex-shrink:0}
+#keybar.ok .dot{background:#2fb865}
+#keybar button{margin-left:auto;border:1px solid #ddd;background:#fff;border-radius:10px;padding:2px 10px;font-size:11px;cursor:pointer}
+#search{margin:10px 14px 8px;padding:9px 12px;border:1px solid #e0e0e0;border-radius:20px;font-size:13px;outline:none;background:#f7f8fa}
+#search:focus{border-color:#ff6a3c;background:#fff}
+#chips{display:flex;gap:6px;overflow-x:auto;padding:0 14px 8px;scrollbar-width:none}
+#chips::-webkit-scrollbar{display:none}
+.chip{flex-shrink:0;padding:5px 12px;border-radius:14px;border:1px solid #ddd;font-size:12px;cursor:pointer;background:#fff;color:#444}
+.chip.on{background:#333;color:#fff;border-color:#333}
+#toolbar{display:flex;gap:6px;padding:0 14px 10px;flex-wrap:wrap}
+#toolbar button{border:1px solid #e0e0e0;background:#fff;border-radius:14px;padding:5px 11px;font-size:12px;cursor:pointer;color:#333}
+#toolbar button.on{background:#ff6a3c;color:#fff;border-color:#ff6a3c}
+#toolbar button.primary{background:#ff6a3c;color:#fff;border-color:#ff6a3c;font-weight:bold}
+#count{padding:6px 14px;font-size:11px;color:#999;border-top:1px solid #f5f5f5}
+#list{flex:1;overflow-y:auto}
+.item{padding:11px 14px;border-bottom:1px solid #f3f3f3;cursor:pointer;display:flex;gap:10px;align-items:flex-start;background:#fff}
+.item:hover{background:#fff7f3}
+.item .pin{width:34px;height:34px;border-radius:50% 50% 50% 4px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px;flex-shrink:0;transform:rotate(-45deg)}
+.item .pin span{transform:rotate(45deg)}
+.item .bd{flex:1;min-width:0}
+.item b{font-size:14px;color:#222}
+.item .meta{font-size:11px;color:#888;margin-top:3px;line-height:1.5}
+.item .meta .stars{color:#ff9500}
+.item .dist{color:#3478f6}
+.star{font-size:18px;cursor:pointer;color:#ddd;flex-shrink:0;padding:2px}
+.star.on{color:#ffb400}
+.empty{padding:40px 20px;text-align:center;color:#aaa;font-size:13px}
+/* ---------- 地图区 ---------- */
+#mapWrap{flex:1;position:relative}
+#map{height:100%}
+#geostatus{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:900;background:rgba(0,0,0,.7);color:#fff;font-size:12px;padding:6px 14px;border-radius:16px;display:none}
+/* ---------- 弹窗 ---------- */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:2000;display:none;align-items:center;justify-content:center}
+.modal.show{display:flex}
+.card{background:#fff;border-radius:16px;padding:22px;width:min(400px,92vw);max-height:86vh;overflow-y:auto}
+.card h2{font-size:16px;margin-bottom:12px}
+.card label{display:block;font-size:12px;color:#666;margin:10px 0 4px}
+.card input{width:100%;padding:9px 10px;border:1px solid #ddd;border-radius:8px;font-size:13px}
+.card .hint{font-size:11px;color:#999;margin-top:6px;line-height:1.6}
+.card .row{display:flex;gap:10px;margin-top:16px}
+.card .row button{flex:1;padding:10px;border-radius:10px;border:none;font-size:14px;cursor:pointer}
+.btn-main{background:#ff6a3c;color:#fff}
+.btn-sub{background:#f0f0f0;color:#333}
+/* 随机结果 */
+#randCard{text-align:center}
+#randCard .big{font-size:42px;margin:8px 0}
+#randCard h2{font-size:20px}
+#randCard .meta{color:#777;font-size:13px;margin:8px 0 4px;line-height:1.7}
+/* InfoWindow / popup 内容 */
+.iw{width:240px;font-size:12px;line-height:1.6}
+.iw h3{font-size:15px;margin-bottom:4px;color:#222}
+.iw .m{color:#888}
+.iw .btns{display:flex;gap:6px;margin-top:8px}
+.iw .btns a,.iw .btns button{flex:1;text-align:center;text-decoration:none;font-size:12px;padding:6px 0;border-radius:8px;border:1px solid #ddd;background:#fff;color:#333;cursor:pointer}
+.iw .btns .nav{background:#3478f6;color:#fff;border-color:#3478f6}
+.iw .btns .dp{background:#ff6a3c;color:#fff;border-color:#ff6a3c}
+/* 移动端 */
+@media (max-width:700px){
+  #app{flex-direction:column}
+  #side{width:100%;height:52%;border-right:none;border-top:1px solid #ddd;order:2}
+  #mapWrap{height:48%;order:1}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="side">
+    <div id="head">
+      <h1>🍜 我的西安美食地图 <span class="tag">PRO</span></h1>
+      <div id="keybar"><span class="dot"></span><span id="keytext">未配置高德Key · 使用近似坐标模式</span><button onclick="openSettings()">设置</button></div>
+    </div>
+    <input id="search" placeholder="搜索店名 / 品类 / 地址…">
+    <div id="chips"></div>
+    <div id="toolbar">
+      <button id="btnSort" class="on" onclick="cycleSort()">评分优先</button>
+      <button id="btnGeo" onclick="locate()">📍 定位</button>
+      <button id="btnFav" onclick="toggleFavFilter()">⭐ 收藏</button>
+      <button class="primary" onclick="randomPick()">🎲 吃啥</button>
+    </div>
+    <div id="count"></div>
+    <div id="list"></div>
+  </div>
+  <div id="mapWrap">
+    <div id="map"></div>
+    <div id="geostatus"></div>
+  </div>
+</div>
+
+<!-- 设置弹窗 -->
+<div class="modal" id="setModal">
+  <div class="card">
+    <h2>⚙️ 高德地图设置</h2>
+    <label>JS API Key（Web端）</label>
+    <input id="inKey" placeholder="例如 3f9a…b2c1">
+    <label>安全密钥 jscode（2021年12月后申请的Key必填）</label>
+    <input id="inJs" placeholder="安全密钥">
+    <div class="hint">
+      免费申请：登录 <b>console.amap.com</b> → 应用管理 → 我的应用 → 创建新应用 → 添加Key（服务平台选「Web端(JS API)」）→ 同页面复制「安全密钥(jscode)」。<br>
+      配置后：46家店会逐个调用高德POI检索<b>精确定位</b>（结果缓存在本机），并解锁点聚合、比例尺、工具条。<br>
+      不配置则用内置近似坐标（误差约几百米），列表筛选、导航等功能不受影响。
+    </div>
+    <div class="row">
+      <button class="btn-sub" onclick="closeSettings()">取消</button>
+      <button class="btn-main" onclick="saveSettings()">保存并重载</button>
+    </div>
+  </div>
+</div>
+
+<!-- 随机推荐弹窗 -->
+<div class="modal" id="randModal" onclick="if(event.target===this)closeRand()">
+  <div class="card" id="randCard"></div>
+</div>
+
+<script>
+/* ================= 数据 ================= */
+// g=品类组 n=店名 r=评分 p=人均 c=品类 a=地址 area=片区 u=点评链接
+const SHOPS=[
+{n:"山东炒鸡",r:4.1,p:33,c:"鲁菜",g:"硬菜中餐",a:"卧龙巷机关小区四号院北门西南50米",area:"chouraku",u:"https://m.dianping.com/shopinfo/H9MxgBDfD5UpAftm"},
+{n:"鲜沐渔坊·吊水鱼火锅(建国路店)",r:4.5,p:65,c:"鱼火锅",g:"火锅烤肉",a:"柏树林街道建国路88号",area:"keenroku",u:"https://m.dianping.com/shopinfo/l3iiGJyOGEC0ktih"},
+{n:"巫山纸包鱼(民乐园总店)",r:4.7,p:55,c:"烤鱼",g:"硬菜中餐",a:"尚勤路与东二路十字向北50米路西(民乐园九号楼门口)",area:"toudou",u:"https://m.dianping.com/shopinfo/G7UmVt7tQlrI1GTE"},
+{n:"三好饺子馆",r:4.4,p:21,c:"饺子",g:"小吃卤味",a:"和平路东三道巷西路南",area:"toudou",u:"https://m.dianping.com/shopinfo/EhXRTWGZtKtjDBIh"},
+{n:"杨小妹香酥脆饼店(冠生家园店)",r:4.3,p:9,c:"小吃快餐",g:"小吃卤味",a:"长乐坊118号八仙宫古文化交易中心1楼",area:"chouraku",u:"https://m.dianping.com/shopinfo/l4xJhH6JOUo59FCb"},
+{n:"潮州老鬼卤鹅",r:4.4,p:39,c:"卤味鸭脖",g:"小吃卤味",a:"东二道巷与和平路辅路交叉口东40米",area:"toudou",u:"https://m.dianping.com/shopinfo/l5C9PPXKTincEwse"},
+{n:"土菜馆(长乐大厦小区店)",r:4.2,p:39,c:"农家菜",g:"硬菜中餐",a:"长乐大厦小区",area:"chouraku",u:"https://m.dianping.com/shopinfo/G5dUWY61XxA4fZdO"},
+{n:"退休咖啡",r:4.8,p:34,c:"咖啡",g:"咖啡",a:"下马陵附2号",area:"kouei",u:""},
+{n:"四十里铺羊肉面(长乐坊店)",r:4.4,p:29,c:"面馆",g:"面食米线",a:"长乐坊80号三中对面",area:"chouraku",u:""},
+{n:"清真高炉烧饼夹菜(尚爱路店)",r:4.2,p:7,c:"小吃",g:"小吃卤味",a:"东六路与尚爱路交叉口南10米",area:"chouraku",u:""},
+{n:"馋嘴香麻食三鲜煮馍(民生店)",r:4.1,p:12,c:"泡馍",g:"泡馍羊肉",a:"解放路103号民生百货内",area:"jiefang",u:""},
+{n:"小羊羔周家杂肝汤",r:3.7,p:20,c:"快餐",g:"泡馍羊肉",a:"建国路34号",area:"keenroku",u:""},
+{n:"陈家面馆(兴庆路店)",r:3.5,p:11,c:"面馆",g:"面食米线",a:"兴庆小区东西道15号",area:"kouei",u:""},
+{n:"巴蜀九倒拐砂锅串串(第三中学店)",r:4.3,p:45,c:"串串香",g:"火锅烤肉",a:"长乐坊69号三中正对面",area:"chouraku",u:""},
+{n:"大勇烤肉(清真)",r:3.8,p:51,c:"烤串",g:"火锅烤肉",a:"互助路99号附近兴庆小区",area:"kousaku",u:"https://m.dianping.com/shopshare/l44tGofWyAqF5oZc"},
+{n:"杭州小笼包(伞塔路店)",r:4.3,p:15,c:"小吃快餐",g:"小吃卤味",a:"伞塔路179号",area:"santata",u:"https://m.dianping.com/shopinfo/H3khaFFIJ43NcIVY"},
+{n:"包之客(鲜肉包)",r:3.9,p:7,c:"小吃",g:"小吃卤味",a:"建东街91号省建一小家属楼临街门面",area:"taiyi",u:"https://m.dianping.com/shopinfo/gFrGmb2zAc7VNv5x"},
+{n:"老岳家烧饼店(长乐西路店)",r:3.9,p:0,c:"小吃",g:"小吃卤味",a:"长乐西路与兴庆路交叉口东140米",area:"chouraku_x",u:"https://m.dianping.com/shopinfo/H4eL74MAV0kcjYpb"},
+{n:"老顽童特色酸菜面",r:4.2,p:15,c:"小吃快餐",g:"面食米线",a:"西一路270号3号4号5",area:"xiyi",u:"https://m.dianping.com/shopinfo/l1VU57Dy9POXAni2"},
+{n:"旬洲锅巴米饭店(北新街店)",r:4.4,p:18,c:"快餐简餐",g:"米饭菜",a:"北新街兴盛小区1号楼00105号",area:"beixin",u:"https://m.dianping.com/shopinfo/l4rbRuUoNuEdDMNJ"},
+{n:"兴旺面馆(安西街店)",r:3.7,p:13,c:"面馆",g:"面食米线",a:"安西街和雅口腔斜对面",area:"ansei",u:"https://m.dianping.com/shopinfo/H3axPFrPHAF9tK6y"},
+{n:"澄城崇斌水盆羊肉(后宰门店)",r:4.7,p:33,c:"水盆羊肉",g:"泡馍羊肉",a:"后宰门与北新街交叉口向西20米",area:"houzaimen",u:""},
+{n:"煲仔聖·粤西烧腊(景观路店)",r:4.7,p:28,c:"烧腊快餐",g:"米饭菜",a:"景观路就掌灯二期41幢",area:"jinguan",u:""},
+{n:"莱斯的厨房",r:4.6,p:23,c:"日式简餐",g:"硬菜中餐",a:"西七路291号",area:"xiqi",u:""},
+{n:"阿洁云南过桥米线(北新街店)",r:4.4,p:20,c:"小吃快餐",g:"面食米线",a:"北新街37号",area:"beixin",u:""},
+{n:"方记香鼎葫芦头泡馍馆",r:4.1,p:31,c:"泡馍",g:"泡馍羊肉",a:"太乙路太乙印象苑对面",area:"taiyi",u:""},
+{n:"海军牛肉面(建西街店)",r:4.0,p:22,c:"面馆",g:"面食米线",a:"建西街81号体育东苑门口",area:"kensei",u:""},
+{n:"佳上佳水煮炸串",r:4.0,p:19,c:"炸鸡炸串",g:"小吃卤味",a:"紫落澜庭一单元",area:"kensei",u:""},
+{n:"昕元饺子馆(长征·左邻右舍店)",r:3.9,p:18,c:"饺子",g:"小吃卤味",a:"建西街138号",area:"kensei",u:""},
+{n:"鸡排饭砂锅(交大店)",r:3.9,p:13,c:"快餐",g:"米饭菜",a:"友谊东路交通大学南门",area:"jiaoda",u:""},
+{n:"胖子特色蒸碗",r:3.6,p:28,c:"小吃快餐",g:"米饭菜",a:"金康路瑞龙烟酒商店西50米",area:"jinkang",u:""},
+{n:"老董烧烤",r:4.1,p:63,c:"烤肉",g:"火锅烤肉",a:"铁永坊铁路局南郊家属院",area:"jiaoda",u:"https://m.dianping.com/shopshare/k4yQEtQaSVzh3bfN"},
+{n:"张红米线",r:4.0,p:7,c:"米粉/米线",g:"面食米线",a:"太乙路45号中铁一局集团太乙路东院小区",area:"taiyi",u:"https://m.dianping.com/shopshare/iwRdLwxQ08wEwmxp"},
+{n:"诚信红烧牛肉面(太乙路东院小区店)",r:4.0,p:16,c:"面馆",g:"面食米线",a:"太乙路63号(太乙路地铁站B口步行420米)",area:"taiyi",u:"https://m.dianping.com/shopshare/H2fvULtKC6JTDoRt"},
+{n:"向上咖啡",r:0,p:0,c:"咖啡",g:"咖啡",a:"",area:"unknown",u:""},
+{n:"王老大葫芦头",r:0,p:0,c:"葫芦头泡馍",g:"泡馍羊肉",a:"",area:"unknown",u:""},
+{n:"马家泡馍",r:0,p:0,c:"泡馍",g:"泡馍羊肉",a:"",area:"unknown",u:""},
+{n:"淳风岐山面",r:0,p:0,c:"面馆",g:"面食米线",a:"",area:"unknown",u:""},
+{n:"清真米乃涮烤店",r:0,p:0,c:"涮烤",g:"火锅烤肉",a:"",area:"unknown",u:""},
+{n:"老北京涮锅",r:0,p:0,c:"火锅",g:"火锅烤肉",a:"",area:"unknown",u:""},
+{n:"邵姐家小火锅",r:0,p:0,c:"小火锅",g:"火锅烤肉",a:"",area:"unknown",u:""},
+{n:"东门夜市小吃",r:0,p:0,c:"小吃",g:"小吃卤味",a:"",area:"toudou",u:""},
+{n:"彤彤汉中热米皮",r:0,p:0,c:"米皮",g:"小吃卤味",a:"",area:"unknown",u:""},
+{n:"娟娟手工麻食",r:0,p:0,c:"麻食煮馍",g:"泡馍羊肉",a:"",area:"unknown",u:""},
+{n:"铜川咸汤面",r:0,p:0,c:"面馆",g:"面食米线",a:"",area:"unknown",u:""},
+{n:"高炉土豆片夹馍",r:0,p:0,c:"夹馍",g:"小吃卤味",a:"",area:"chouraku",u:""}
+];
+const GROUPS=["全部","面食米线","泡馍羊肉","火锅烤肉","硬菜中餐","小吃卤味","米饭菜","咖啡"];
+const GCOLOR={"面食米线":"#e8a33d","泡馍羊肉":"#c0392b","火锅烤肉":"#e74c3c","硬菜中餐":"#8e44ad","小吃卤味":"#e67e22","米饭菜":"#27ae60","咖啡":"#795548","其他":"#95a5a6"};
+// 片区近似中心(GCJ-02,无key模式用)
+const AREAS={chouraku:[108.976,34.268],chouraku_x:[108.981,34.272],keenroku:[108.983,34.262],toudou:[108.987,34.265],kouei:[108.976,34.260],jiefang:[108.972,34.266],taiyi:[108.992,34.252],jiaoda:[108.988,34.240],kensei:[108.984,34.247],kousaku:[108.972,34.244],santata:[108.980,34.235],xiyi:[108.944,34.270],xiqi:[108.936,34.283],beixin:[108.956,34.284],houzaimen:[108.958,34.280],jinguan:[108.965,34.290],ansei:[108.996,34.246],jinkang:[108.983,34.270],unknown:[108.974,34.264]};
+
+/* ================= 状态 ================= */
+let LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let state={filter:"全部",q:"",sort:0,onlyFav:false,geo:null};
+let favs=new Set(LS.get("fm_fav",[]));
+let geoCache=LS.get("fm_geo_v1",{});   // name -> [lng,lat]
+let map=null,markers=[],iw=null,AMAP=false,placeSearch=null;
+const SORTS=["评分优先","人均低→高","人均高→低","距离最近"];
+
+function hashJitter(name){let h=0;for(const ch of name)h=(h*31+ch.charCodeAt(0))|0;const a=Math.abs(h%2000)/1000-1,b=Math.abs((h>>3)%2000)/1000-1;return[a*0.0016,b*0.0016]}
+function approxLL(s){const c=AREAS[s.area]||AREAS.unknown;const[jx,jy]=hashJitter(s.n);return[c[0]+jx,c[1]+jy]}
+function ll(s){return geoCache[s.n]||approxLL(s)}
+function stars(r){if(!r)return"暂无评分";return"★".repeat(Math.round(r))+"☆".repeat(5-Math.round(r))}
+function dist(a,b){const R=6371,d=Math.PI/180;const dLat=(b[1]-a[1])*d,dLng=(b[0]-a[0])*d;const x=Math.sin(dLat/2)**2+Math.cos(a[1]*d)*Math.cos(b[1]*d)*Math.sin(dLng/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function dpSearch(s){return "https://m.dianping.com/searchkey/17_0/"+encodeURIComponent(s.n)}
+
+function filtered(){
+  let arr=SHOPS.filter(s=>{
+    if(state.onlyFav&&!favs.has(s.n))return false;
+    if(state.filter!=="全部"&&s.g!==state.filter)return false;
+    if(state.q){const q=state.q.toLowerCase();if(!(s.n+s.c+s.a+s.g).toLowerCase().includes(q))return false}
+    return true;
+  });
+  if(state.sort===0)arr.sort((a,b)=>(b.r||0)-(a.r||0)||(b.p||0)-(a.p||0));
+  else if(state.sort===1)arr.sort((a,b)=>(a.p||999)-(b.p||999));
+  else if(state.sort===2)arr.sort((a,b)=>(b.p||0)-(a.p||0));
+  else if(state.sort===3&&state.geo)arr.sort((a,b)=>dist(state.geo,ll(a))-dist(state.geo,ll(b)));
+  return arr;
+}
+
+/* ================= UI ================= */
+function renderChips(){
+  const box=document.getElementById("chips");box.innerHTML="";
+  GROUPS.forEach(g=>{const b=document.createElement("button");b.className="chip"+(state.filter===g?" on":"");b.textContent=g;
+    b.onclick=()=>{state.filter=g;renderChips();renderList();renderMarkers()};box.appendChild(b)});
+}
+function renderList(){
+  const arr=filtered(),box=document.getElementById("list");box.innerHTML="";
+  document.getElementById("count").textContent=`共 ${arr.length} 家`+(state.geo?" · 已按距离刷新":"");
+  if(!arr.length){box.innerHTML='<div class="empty">没有匹配的店铺</div>';return}
+  arr.forEach(s=>{
+    const d=document.createElement("div");d.className="item";
+    const distTxt=state.geo?`<span class="dist">${dist(state.geo,ll(s)).toFixed(1)}km</span> · `:"";
+    d.innerHTML=`<div class="pin" style="background:${GCOLOR[s.g]||"#999"}"><span>${s.c[0]||"食"}</span></div>
+      <div class="bd"><b>${esc(s.n)}</b>
+      <div class="meta"><span class="stars">${stars(s.r)}</span>${s.r?" "+s.r.toFixed(1):""} · ${s.p?"¥"+s.p+"/人":"价格未知"}<br>${distTxt}${esc(s.a||"地址待补充")} · ${esc(s.c)}</div></div>
+      <div class="star${favs.has(s.n)?" on":""}" data-n="${esc(s.n)}">${favs.has(s.n)?"★":"☆"}</div>`;
+    d.querySelector(".star").onclick=e=>{e.stopPropagation();const n=e.target.dataset.n;favs.has(n)?favs.delete(n):favs.add(n);LS.set("fm_fav",[...favs]);renderList();renderMarkers()};
+    d.onclick=()=>focusShop(s);
+    box.appendChild(d);
+  });
+}
+function cycleSort(){state.sort=(state.sort+1)%SORTS.length;if(state.sort===3&&!state.geo)locate();
+  document.getElementById("btnSort").textContent=SORTS[state.sort];renderList();renderMarkers()}
+function toggleFavFilter(){state.onlyFav=!state.onlyFav;document.getElementById("btnFav").classList.toggle("on",state.onlyFav);renderList();renderMarkers()}
+function focusShop(s){
+  const p=ll(s);
+  if(map&&AMAP){map.setZoomAndCenter(17,p);openIW(s,p)}
+  else if(window.lmap){window.lmap.setView([p[1],p[0]],17)}
+}
+function randomPick(){
+  const arr=filtered();if(!arr.length)return;
+  const s=arr[Math.floor(Math.random()*arr.length)];
+  const p=ll(s);
+  document.getElementById("randCard").innerHTML=`<div class="big">🎲</div><h2>${esc(s.n)}</h2>
+    <div class="meta">${stars(s.r)} ${s.r?s.r.toFixed(1)+"分":""} · ${s.p?"人均¥"+s.p:"价格未知"}<br>${esc(s.c)} · ${esc(s.a||"地址待补充")}</div>
+    <div class="row" style="display:flex;gap:10px;margin-top:16px">
+      <button class="btn-sub" style="flex:1;padding:10px;border-radius:10px;border:none" onclick="closeRand()">换一个</button>
+      <a href="${navUrl(s,p)}" target="_blank" style="flex:1;text-decoration:none"><button class="btn-main" style="width:100%;padding:10px;border-radius:10px;border:none">导航去这家</button></a>
+    </div>`;
+  document.getElementById("randModal").classList.add("show");
+  focusShop(s);
+}
+function closeRand(){document.getElementById("randModal").classList.remove("show")}
+function navUrl(s,p){return`https://uri.amap.com/navigation?to=${p[0]},${p[1]},${encodeURIComponent(s.n)}&mode=walk&src=foodmap&coordinate=gaode&callnative=1`}
+function detailHTML(s,p){
+  const dp=s.u?s.u:dpSearch(s);
+  return`<div class="iw"><h3>${esc(s.n)}</h3>
+    <div class="m">${stars(s.r)} ${s.r?s.r.toFixed(1)+"分":""} · ${s.p?"¥"+s.p+"/人":"价格未知"} · ${esc(s.c)}</div>
+    <div class="m">${esc(s.a||"地址待补充")}${state.geo?"<br>距你 "+dist(state.geo,p).toFixed(1)+"km":""}</div>
+    <div class="btns">
+      <a class="dp" href="${dp}" target="_blank">大众点评</a>
+      <a class="nav" href="${navUrl(s,p)}" target="_blank">步行导航</a>
+      <button onclick="favToggle('${esc(s.n).replace(/'/g,"\\'")}')">${favs.has(s.n)?"★已藏":"☆收藏"}</button>
+    </div></div>`;
+}
+function favToggle(n){favs.has(n)?favs.delete(n):favs.add(n);LS.set("fm_fav",[...favs]);renderList();if(iw)iw.close()}
+
+/* ================= 定位 ================= */
+function showGeo(msg){const el=document.getElementById("geostatus");el.textContent=msg;el.style.display=msg?"block":"none"}
+function locate(){
+  showGeo("定位中…");
+  if(AMAP&&window.AMap){
+    new AMap.Geolocation({enableHighAccuracy:true,timeout:8000}).getCurrentPosition(function(st,r){
+      if(st==="complete"){state.geo=[r.position.getLng(),r.position.getLat()];showGeo("");renderList();toast("已定位，可按距离排序了")}
+      else{geoFallback()}
+    });
+  }else geoFallback();
+}
+function geoFallback(){
+  if(!navigator.geolocation){showGeo("");toast("浏览器不支持定位");return}
+  navigator.geolocation.getCurrentPosition(pos=>{
+    // WGS84 → 粗略GCJ02偏移
+    state.geo=[pos.coords.longitude+0.0055,pos.coords.latitude+0.0025];
+    showGeo("");renderList();toast("已定位(粗略)，可按距离排序")
+  },()=>{showGeo("");toast("定位失败/被拒绝")},{timeout:8000});
+}
+let toastTimer;
+function toast(msg){showGeo(msg);clearTimeout(toastTimer);toastTimer=setTimeout(()=>showGeo(""),2500)}
+
+/* ================= 高德模式 ================= */
+function openSettings(){document.getElementById("inKey").value=LS.get("fm_key","");document.getElementById("inJs").value=LS.get("fm_js","");document.getElementById("setModal").classList.add("show")}
+function closeSettings(){document.getElementById("setModal").classList.remove("show")}
+function saveSettings(){LS.set("fm_key",document.getElementById("inKey").value.trim());LS.set("fm_js",document.getElementById("inJs").value.trim());location.reload()}
+
+function bootAMAP(key,js){
+  if(js)window._AMapSecurityConfig={securityJsCode:js};
+  const sc=document.createElement("script");
+  sc.src=`https://webapi.amap.com/maps?v=2.0&key=${key}&plugin=AMap.MarkerCluster,AMap.PlaceSearch,AMap.ToolBar,AMap.Scale`;
+  sc.onerror=()=>{toast("高德脚本加载失败，请检查网络")};
+  sc.onload=()=>{try{initAMAP()}catch(e){toast("地图初始化失败: "+e.message)}};
+  document.head.appendChild(sc);
+}
+function initAMAP(){
+  AMAP=true;
+  document.getElementById("keybar").classList.add("ok");
+  document.getElementById("keytext").textContent="高德JS API 2.0 已启用";
+  map=new AMap.Map("map",{zoom:15,center:[108.98,34.26],mapStyle:"amap://styles/whitesmoke",viewMode:"2D"});
+  map.addControl(new AMap.Scale());map.addControl(new AMap.ToolBar({position:"Rtop"}));
+  iw=new AMap.InfoWindow({offset:new AMap.Pixel(0,-30),autoMove:true});
+  placeSearch=new AMap.PlaceSearch({city:"西安",pageSize:1,pageIndex:1});
+  document.getElementById("keytext").textContent="高德JS API 2.0 · 正在精确校准坐标…";
+  geocodeAll();
+}
+function geocodeAll(){
+  const todo=SHOPS.filter(s=>!geoCache[s.n]&&s.a);
+  let i=0;
+  function next(){
+    if(i>=todo.length){document.getElementById("keytext").textContent=`高德JS API 2.0 · ${SHOPS.length}家已就位`;renderMarkers();return}
+    const s=todo[i++];
+    const kw=(s.a?s.n+" "+s.a:s.n);
+    placeSearch.search(kw,function(status,result){
+      if(status==="complete"&&result.poiList&&result.poiList.pois&&result.poiList.pois.length){
+        const loc=result.poiList.pois[0].location;
+        if(loc)geoCache[s.n]=[loc.getLng?loc.getLng():loc.lng,loc.getLat?loc.getLat():loc.lat];
+      }
+      LS.set("fm_geo_v1",geoCache);
+      document.getElementById("keytext").textContent=`高德JS API 2.0 · 校准中 ${i}/${todo.length}…`;
+      setTimeout(next,120);
+    });
+  }
+  next();
+}
+function pinHTML(s,big){
+  const c=GCOLOR[s.g]||"#999";
+  return`<div style="width:${big?34:28}px;height:${big?34:28}px;background:${c};border-radius:50% 50% 50% 4px;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.35);border:2px solid #fff"><span style="transform:rotate(45deg);color:#fff;font-size:${big?15:12}px">${s.c[0]||"食"}</span></div>`;
+}
+function openIW(s,p){iw.setContent(detailHTML(s,p));iw.open(map,p)}
+function renderMarkers(){
+  if(!AMAP||!map)return;
+  const arr=filtered();
+  const points=arr.map(s=>{const p=ll(s);return{lnglat:p,weight:s.r||1,_s:s}});
+  if(window._cluster){map.remove(window._cluster);window._cluster=null}
+  markers.forEach(m=>map.remove(m));markers=[];
+  map.plugin(["AMap.MarkerCluster"],function(){
+    window._cluster=new AMap.MarkerCluster(map,points,{
+      gridSize:55,
+      renderClusterMarker(ctx){
+        const n=ctx.count;
+        ctx.marker.setContent(`<div style="background:#ff6a3c;color:#fff;border-radius:50%;width:38px;height:38px;display:flex;align-items:center;justify-content:center;font-weight:bold;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35)">${n}</div>`);
+        ctx.marker.setContentDomOffset?0:0;
+      },
+      renderMarker(ctx){
+        ctx.marker.setContent(pinHTML(ctx.data._s,false));
+        ctx.marker.on("click",()=>openIW(ctx.data._s,ctx.data.lnglat));
+      }
+    });
+  });
+}
+
+/* ================= Leaflet 降级模式 ================= */
+function bootLeaflet(){
+  const lc=document.createElement("link");lc.rel="stylesheet";lc.href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";document.head.appendChild(lc);
+  const sc=document.createElement("script");sc.src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+  sc.onerror=()=>{document.getElementById("geostatus").textContent="地图引擎加载失败（需联网）";document.getElementById("geostatus").style.display="block"};
+  sc.onload=initLeaflet;document.head.appendChild(sc);
+}
+function initLeaflet(){
+  window.lmap=L.map("map").setView([34.262,108.978],14);
+  L.tileLayer("https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}",{subdomains:"1234",attribution:"© 高德地图"}).addTo(window.lmap);
+  renderMarkersL();
+}
+function renderMarkersL(){
+  if(!window.lmap)return;
+  window._lmarkers&&window._lmarkers.clearLayers();
+  window._lmarkers=L.layerGroup().addTo(window.lmap);
+  filtered().forEach(s=>{
+    const p=ll(s);
+    const ic=L.divIcon({className:"",html:pinHTML(s,false),iconSize:[28,28],iconAnchor:[14,26],popupAnchor:[0,-24]});
+    const m=L.marker([p[1],p[0]],{icon:ic});
+    m.bindPopup(detailHTML(s,p).replace(/<div class="btns">/,'<div class="btns" style="display:flex;gap:6px;margin-top:8px">'),{maxWidth:260});
+    window._lmarkers.addLayer(m);
+  });
+}
+// 让列表/筛选在leaflet模式下也刷新地图
+const _origRenderMarkers=renderMarkers;
+renderMarkers=function(){AMAP?_origRenderMarkers():renderMarkersL()};
+
+/* ================= 启动 ================= */
+document.getElementById("search").oninput=e=>{state.q=e.target.value.trim();renderList();renderMarkers()};
+renderChips();renderList();
+const K=LS.get("fm_key",""),J=LS.get("fm_js","");
+if(K)bootAMAP(K,J);else{bootLeaflet();openSettings()}
+</script>
+</body>
+</html>
