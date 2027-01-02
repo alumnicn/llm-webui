@@ -538,6 +538,16 @@
   <div class="kv"><b class="lbl lbl-why">教训</b>跨端渲染不一致先比对「同一条消息数据」再比对「各端渲染器」：数据一致时问题必在渲染规则差异，直接定位分类函数最快。</div>
 </article>
 
+<div class="day">2027-01-03 · desktop 升级后补丁迁移</div>
+<article class="ev">
+  <h3><span class="tag t-fix">维护</span>#35 desktop 升级换新 bundle，六补丁自动迁移 + repatch 工具支持新旧双锚点</h3>
+  <div class="when">2027-01-03</div>
+  <div class="kv"><b class="lbl lbl-sym">现象</b>strata desktop 升级后 index.html 指向新 bundle index-16xk9cre.js，六个手工补丁全在被淘汰的旧 bundle 上；repatch 工具四处锚点失效报 ABORT。</div>
+  <div class="kv"><b class="lbl lbl-why">根因</b>压缩产物的内部变量名随版本变化（xz→sU、Kt→Ge、Fn→Kn 等），单一锚点集无法跨版本；另外「回复正文塞进折叠卡」的问题上游新版已原生实现（pU 函数拆分 stage/answer），无需再打。</div>
+  <div class="kv"><b class="lbl lbl-fix">修复</b>①repatch 工具升级为多套锚点（每补丁带旧/新两套），取第一套全命中的；②补丁 2 检测到新版原生 pU 拆分时自动跳过；③修复工具自身的 PowerShell 数组嵌套缺陷（逗号操作符把首套锚点双层包裹导致误判 ABORT，改用显式 hashtable 结构）。新 bundle 五补丁重打 + node --check + 幂等复跑全部通过。</div>
+  <div class="kv"><b class="lbl lbl-why">教训</b>PowerShell <code>@( ,@a ,@b )</code> 的逗号操作符嵌套不可直觉推断——首元素会被双层包裹；多组结构一律用显式变量（$set1、$set2 再打包），别赌逗号语法。</div>
+</article>
+
 
 </div>
 
