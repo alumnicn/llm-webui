@@ -17,6 +17,10 @@
 # 补丁 5「关闭末标签整栏收起」（2027-01-02 首打）：
 #   关闭预览标签后面板回退到 Files 伪标签、难以收起；改为最后一个预览标签被关时
 #   面板整体收起（de(null)）并把焦点还给输入框。
+# 补丁 6「远程图片内联显示」（2027-01-02 首打）：
+#   bundle 的 zQ() 把 markdown 图片 URL 里的 https?:// 外链归类为 link，
+#   远程图片（web 搜索配图等）只渲染成文字链接；移动端渲染规则放行外链所以能看到。
+#   改为外链同样输出 <img>（loading=lazy + referrerPolicy=no-referrer 已有）。
 #
 # 用法：powershell -ExecutionPolicy Bypass -File repatch-desktop-photos.ps1
 
@@ -100,6 +104,13 @@ $collapsePairs = @(
        'const Ge=!te.items.length?null:(G===Fn?Fn:te.selected);de(Ge),Wh(b?.id,B,!0,Ge),Ge===null&&(P(!1),requestAnimationFrame(()=>Ts.current?.focus()))/*StrataCloseCollapse*/')
 )
 $t = Try-Patch 'close-last-tab-collapses' $t 'StrataCloseCollapse' $collapsePairs
+
+# ---- 补丁 6：远程图片内联显示 ----
+$remoteImgPairs = @(
+    ,@('/^https?:\/\//i.test(s)?{kind:"link",href:s}',
+       '/^https?:\/\//i.test(s)?{kind:"img",src:s}/*StrataRemoteImg*/')
+)
+$t = Try-Patch 'remote-image-inline' $t 'StrataRemoteImg' $remoteImgPairs
 
 if ($abort) { exit 2 }
 if ($patched.Count -eq 0) { Write-Host 'nothing to do'; exit 0 }

@@ -528,6 +528,16 @@
   <div class="kv"><b class="lbl lbl-why">教训</b>「自动打开」类交互要区分「用户主动触发」和「副作用触发」：artifact 入列（角标提示）与面板弹出是两件事，默认只入列、点开由用户决定，体验才稳定。</div>
 </article>
 
+<div class="day">2027-01-02 · 远程图片桌面端内联显示</div>
+<article class="ev">
+  <h3><span class="tag t-fix">修复</span>#34 桌面端看不到 web 搜索收集的外链图片（只渲染成文字链接）</h3>
+  <div class="when">2027-01-02</div>
+  <div class="kv"><b class="lbl lbl-sym">现象</b>移动端聊天里 web_image 收集的远程配图（https 外链）在桌面端不显示，只剩蓝色文字链接；消息正文数据两端完全一致。</div>
+  <div class="kv"><b class="lbl lbl-why">根因</b>桌面 bundle 的 markdown 图片分类函数 zQ() 把 URL 分流：data: 内联图和 /api/files/raw? 走 <img>，而 https?:// 外链被归为 link 只输出 <a>；移动端渲染规则放行外链，于是两端表现不一致。</div>
+  <div class="kv"><b class="lbl lbl-fix">修复</b>补丁 6「remote-image-inline」：zQ() 中 https 外链改判为 img，复用现有的 lazy 加载 + no-referrer 策略输出 <img>。node --check 通过；并入 repatch 工具作补丁 6（六补丁幂等重打）；打补丁前备份 .remoteimg.bak。</div>
+  <div class="kv"><b class="lbl lbl-why">教训</b>跨端渲染不一致先比对「同一条消息数据」再比对「各端渲染器」：数据一致时问题必在渲染规则差异，直接定位分类函数最快。</div>
+</article>
+
 
 </div>
 
