@@ -11,6 +11,12 @@
 #   新版把 assistant 消息的 text block 全塞进默认折叠的 stage-card（「已完成 N 项」），
 #   正文只有在展开折叠条后才可见。补丁让所有 kind==="text" 的 block 渲染在折叠卡外，
 #   卡内只留 group（文件改动/工作项），恢复旧版「回复始终可见」的体验。
+# 补丁 4「回复完成不自动开面板」（2027-01-02 首打）：
+#   回复流结束后 bundle 会 Kt(ut,!0) 自动打开右侧面板展示第一个 artifact（乱开图片），
+#   改为只把文件追加进列表（文件按钮出角标），由用户手动点开。
+# 补丁 5「关闭末标签整栏收起」（2027-01-02 首打）：
+#   关闭预览标签后面板回退到 Files 伪标签、难以收起；改为最后一个预览标签被关时
+#   面板整体收起（de(null)）并把焦点还给输入框。
 #
 # 用法：powershell -ExecutionPolicy Bypass -File repatch-desktop-photos.ps1
 
@@ -80,6 +86,20 @@ $replyPairs = @(
        'ue&&!oe&&!k.timeSkipId&&(we?k.blocks.map((StrataB,StrataI)=>StrataB.kind==="text"?St(StrataB,StrataI):null):et.map(St))')
 )
 $t = Try-Patch 'reply-visibility' $t 'StrataIsText' $replyPairs
+
+# ---- 补丁 4：回复完成不自动打开面板 ----
+$noAutoPairs = @(
+    ,@('const te=ut=>{V.active.current?Ue(nt=>Py(nt,[ut],b.closedPreviews)):Kt(ut,!0)}',
+       'const te=ut=>{Ue(nt=>Py(nt,[ut],b?.closedPreviews))/*StrataNoAutoOpen*/}')
+)
+$t = Try-Patch 'no-auto-open' $t 'StrataNoAutoOpen' $noAutoPairs
+
+# ---- 补丁 5：关闭最后一个预览标签时整栏收起 ----
+$collapsePairs = @(
+    ,@('const Ge=G===Fn?Fn:te.selected;de(Ge),Wh(b?.id,B,!0,Ge),!te.items.length&&Ge!==Fn&&(P(!1),requestAnimationFrame(()=>Ts.current?.focus()))',
+       'const Ge=!te.items.length?null:(G===Fn?Fn:te.selected);de(Ge),Wh(b?.id,B,!0,Ge),Ge===null&&(P(!1),requestAnimationFrame(()=>Ts.current?.focus()))/*StrataCloseCollapse*/')
+)
+$t = Try-Patch 'close-last-tab-collapses' $t 'StrataCloseCollapse' $collapsePairs
 
 if ($abort) { exit 2 }
 if ($patched.Count -eq 0) { Write-Host 'nothing to do'; exit 0 }

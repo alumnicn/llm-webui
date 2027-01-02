@@ -518,6 +518,16 @@
   <div class="kv"><b class="lbl lbl-why">教训</b>「脱敏」不能只改当前文件：公开仓库的历史提交同样会被搜索到，要么建库时就管住内容，要么事后压历史。泄漏门加词是最便宜的长期保险。</div>
 </article>
 
+<div class="day">2027-01-02 · 桌面端面板自动弹出修复</div>
+<article class="ev">
+  <h3><span class="tag t-fix">修复</span>#33 回复完成后自动弹开右侧面板 + 关不干净的问题</h3>
+  <div class="when">2027-01-02</div>
+  <div class="kv"><b class="lbl lbl-sym">现象</b>桌面端聊天回复完成后，右侧「文件」面板会自己弹出来并展示一张图片（本次是生图产物 PNG），且关闭图片标签后面板回退到 Files 伪标签、很难整体收起。</div>
+  <div class="kv"><b class="lbl lbl-why">根因</b>bundle 里回复流结束的 effect 会取第一个 artifact 调 Kt(ut,!0) 强制打开面板；关闭标签的处理里，若当前选中不是 Files 就回退到相邻标签，最后一个预览标签关掉后仍停在 Files 伪标签上，面板不收起。</div>
+  <div class="kv"><b class="lbl lbl-fix">修复</b>①「no-auto-open」：完成时不再调 Kt 弹面板，只把文件追加进列表（文件按钮出角标），由用户手动点开；②「close-last-tab-collapses」：最后一个预览标签被关时面板整体收起（de(null)）并把焦点还给输入框。node --check 通过；并入 repatch 工具作补丁 4/5，五补丁幂等重打验证通过；打补丁前备份 .noauto.bak。</div>
+  <div class="kv"><b class="lbl lbl-why">教训</b>「自动打开」类交互要区分「用户主动触发」和「副作用触发」：artifact 入列（角标提示）与面板弹出是两件事，默认只入列、点开由用户决定，体验才稳定。</div>
+</article>
+
 
 </div>
 
